@@ -72,7 +72,7 @@ Black Box records into memory, in ring buffers: each has a fixed size, and new l
 disk at a few moments, so your disk isn't kept busy.
 
 ```mermaid
-%%{init: {"flowchart": {"subGraphTitleMargin": {"top": 6, "bottom": 10}}}}%%
+%%{init: {"layout": "dagre", "flowchart": {"wrappingWidth": 260, "curve": "basis", "subGraphTitleMargin": {"top": 6, "bottom": 10}}}}%%
 flowchart TB
     game["<b>Sailwind</b><br/>ship, player, events"]
     logs["<b>Every mod's log</b><br/>with no work for the mod"]
@@ -110,7 +110,7 @@ Much is recorded with no other mods. A mod can add its own part, as [Virtual Cre
 does.
 
 ```mermaid
-%%{init: {"flowchart": {"rankSpacing": 10, "nodeSpacing": 30, "padding": 10, "subGraphTitleMargin": {"top": 6, "bottom": 14}}}}%%
+%%{init: {"layout": "dagre", "flowchart": {"wrappingWidth": 260, "curve": "basis", "rankSpacing": 10, "nodeSpacing": 30, "padding": 10, "subGraphTitleMargin": {"top": 6, "bottom": 14}}}}%%
 flowchart TB
     subgraph auto["Black Box records by itself"]
         direction TB

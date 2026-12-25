@@ -55,6 +55,78 @@ namespace BlackBox.Tests
             }
         }
 
+        private static int TicksOf(float every, int runs)
+        {
+            int ticks = 0;
+            var part = new GameRecorder.Part("test", () => { ticks++; throw new System.Exception("broken"); }, () => { });
+            part.Buffer.Ring.Capacity = 1000;
+            for (int i = 0; i < runs; i++)
+                part.Run(1000f + i * every);
+            part.Buffer.Ring.Capacity = 0;
+            Assert.AreEqual(ticks < runs, part.Stopped);
+            return ticks;
+        }
+
+        [Test]
+        public void ARecorderStopsWhenBrokenButNotForGlitchesFarApart()
+        {
+            Assert.AreEqual(5, TicksOf(every: 20f, runs: 50));
+            Assert.AreEqual(50, TicksOf(every: 600f, runs: 50));
+        }
+
+        [Test]
+        public void AFailedRecorderWaitsBeforeItTriesAgain()
+        {
+            int ticks = 0;
+            var part = new GameRecorder.Part("test", () => { if (ticks++ == 0) throw new System.Exception("glitch"); }, () => { });
+            part.Buffer.Ring.Capacity = 1000;
+            part.Run(100f);
+            part.Run(105f);
+            Assert.AreEqual(1, ticks);
+            part.Run(111f);
+            part.Run(112f);
+            Assert.AreEqual(3, ticks);
+            StringAssert.Contains("1 errors", part.Status);
+            part.Buffer.Ring.Capacity = 0;
+        }
+
+        [Test]
+        public void ASettingThatCannotBeReadHasItsDefault()
+        {
+            // A folder where the file should be, so that writing it fails.
+            string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "BlackBoxTests-" + System.Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(path);
+            try
+            {
+                var config = new BepInEx.Configuration.ConfigFile(path, false);
+                Assert.Catch(() => config.Bind("A", "Key", 7, ""), "the test needs this to fail");
+                Assert.AreEqual(7, new Setting<int>(config, "A", "Other", 7, "").Value);
+            }
+            finally
+            {
+                System.IO.Directory.Delete(path, true);
+            }
+        }
+
+        [Test]
+        public void ASettingInAFileThatCannotBeWrittenIsStillThePlayers()
+        {
+            string path = System.IO.Path.GetTempFileName();
+            System.IO.File.WriteAllText(path, "[A]\nKey = 3\n");
+            System.IO.File.SetAttributes(path, System.IO.FileAttributes.ReadOnly);
+            try
+            {
+                var config = new BepInEx.Configuration.ConfigFile(path, false) { SaveOnConfigSet = false }; // as Plugin.Awake does
+                Assert.AreEqual(3, new Setting<int>(config, "A", "Key", 7, "").Value);
+                Assert.AreEqual(7, new Setting<int>(config, "A", "New", 7, "").Value);
+            }
+            finally
+            {
+                System.IO.File.SetAttributes(path, System.IO.FileAttributes.Normal);
+                System.IO.File.Delete(path);
+            }
+        }
+
         [Test]
         public void TheRecordersPrivateFieldsExist()
         {

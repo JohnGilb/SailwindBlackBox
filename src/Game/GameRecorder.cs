@@ -24,12 +24,12 @@ namespace BlackBox
         internal sealed class Part
         {
             private const int MostFailures = 5;
-            private const float RetryAfter = 10f;
+            private const float RetryAfter = 10f, Forgiven = 300f;
 
             private readonly string _name;
             private readonly Action _tick, _reset;
-            private int _failures;
-            private float _retryAt;
+            private int _failures, _all;
+            private float _retryAt, _failedAt;
             private bool _on;
 
             internal readonly ReportBuffer Buffer;
@@ -55,22 +55,32 @@ namespace BlackBox
                 if (now < _retryAt)
                     return;
                 _on = true;
+                // Stopping is for what is broken, not for a few glitches hours apart.
+                if (_failures > 0 && now - _failedAt >= Forgiven)
+                    _failures = 0;
                 try
                 {
                     _tick();
                 }
                 catch (Exception e)
                 {
-                    Failed(e);
+                    Failed(e, now);
                 }
             }
 
-            /// <summary>Starts afresh a little later, and gives up after a few times. Said once, in the log.</summary>
-            internal void Failed(Exception e)
+            /// <summary>
+            /// Starts afresh a little later, and gives up after a few times with less than <see cref="Forgiven"/> seconds
+            /// between them. The log has the first of each such run, and the end of it.
+            /// </summary>
+            internal void Failed(Exception e, float now)
             {
                 if (_failures++ == 0)
                     Plugin.Warn("The recording of " + _name + " failed: " + e);
-                _retryAt = Time.realtimeSinceStartup + RetryAfter;
+                _all++;
+                if (Stopped)
+                    Plugin.Warn("The recording of " + _name + " keeps failing, and has stopped for this session.");
+                _failedAt = now;
+                _retryAt = now + RetryAfter;
                 Reset();
             }
 
@@ -82,7 +92,7 @@ namespace BlackBox
             }
 
             internal string Status => _name + (Stopped ? " stopped after errors" : !Buffer.Enabled ? " off"
-                : " " + (Buffer.Size + 1023) / 1024 + " KB" + (_failures > 0 ? " (" + _failures + " errors)" : ""));
+                : " " + (Buffer.Size + 1023) / 1024 + " KB" + (_all > 0 ? " (" + _all + " errors)" : ""));
         }
 
         internal static readonly ModReport Files = new ModReport(Folder, new MemoryBudget(long.MaxValue));
@@ -115,7 +125,7 @@ namespace BlackBox
             if (!Events.Buffer.Enabled || Events.Stopped)
                 return;
             try { EventRecorder.Write(what, detail); }
-            catch (Exception e) { Events.Failed(e); }
+            catch (Exception e) { Events.Failed(e, Time.realtimeSinceStartup); }
         }
 
         internal static string Status => string.Join(", ", Parts.Select(p => p.Status).ToArray());

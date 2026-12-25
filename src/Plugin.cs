@@ -19,11 +19,12 @@ namespace BlackBox
 
         private static BepInEx.Logging.ManualLogSource _log;
 
-        private ConfigEntry<KeyboardShortcut> _key;
-        private ConfigEntry<bool> _pauseButton;
-        private ConfigEntry<int> _perLog, _allLogs, _perMod, _allMods, _sessions, _ship, _sleep, _player, _events;
+        private Setting<KeyboardShortcut> _key;
+        private Setting<bool> _pauseButton;
+        private Setting<int> _perLog, _allLogs, _perMod, _allMods, _sessions, _ship, _sleep, _player, _events;
         private Harmony _harmony;
         private ReportWindow _window;
+        private bool _windowFailed;
 
         private void Awake()
         {
@@ -31,13 +32,36 @@ namespace BlackBox
             // First: whatever is logged from here on is recorded.
             BepInEx.Logging.Logger.Listeners.Add(Recorder.Log);
 
-            _key = Config.Bind("Report", "ReportKey", new KeyboardShortcut(KeyCode.F12, KeyCode.LeftControl),
+            // Each step apart: one that fails costs only itself.
+            // BepInEx would write the file for each setting it reads, and lose the player's value when it can't.
+            Config.SaveOnConfigSet = false;
+            Step("read the settings", ReadSettings);
+            Config.SaveOnConfigSet = true;
+            Step("save the settings", Config.Save);
+            Step("start recording the game", GameRecorder.Start);
+            Step("make the report window", () =>
+            {
+                _window = gameObject.AddComponent<ReportWindow>();
+                Reports.Opener = _window.Show;
+            });
+            Step("change the game", Patch);
+        }
+
+        private static void Step(string what, Action step)
+        {
+            try { step(); }
+            catch (Exception e) { Error("Could not " + what + ": " + e); }
+        }
+
+        private void ReadSettings()
+        {
+            _key = new Setting<KeyboardShortcut>(Config, "Report", "ReportKey", new KeyboardShortcut(KeyCode.F12, KeyCode.LeftControl),
                 "Opens the report window, to write a problem report: a zip in SailwindReports in the save folder, to post with a bug report.");
-            _pauseButton = Config.Bind("Report", "PauseMenuButton", true,
+            _pauseButton = new Setting<bool>(Config, "Report", "PauseMenuButton", true,
                 "Show \"Report Issue\" in the corner while the settings menu is open.");
-            _sessions = Config.Bind("Report", "SessionsKept", 3, new ConfigDescription(
+            _sessions = new Setting<int>(Config, "Report", "SessionsKept", 3,
                 "How many earlier sessions to keep on disk, so a problem can be reported after the game was closed. 0 keeps none.",
-                new AcceptableValueRange<int>(0, 10)));
+                new AcceptableValueRange<int>(0, 10));
             _perLog = Megabytes("LogMB", 2, 0, 64, "The most memory for one mod's log lines. The oldest go first. 0 records no logs.");
             _allLogs = Megabytes("AllLogsMB", 16, 1, 256, "The most memory for all mods' log lines together. The largest gives way first.");
             _perMod = Megabytes("ModMB", 32, 1, 256, "The most memory for the recordings one mod makes for itself.");
@@ -48,10 +72,10 @@ namespace BlackBox
             _events = Recording("EventsMB", 2, "What happens: boarding, picking things up, mooring, saving, money, weather, stutters.");
             Config.SettingChanged += (s, e) => Apply();
             Apply();
-            GameRecorder.Start();
+        }
 
-            _window = gameObject.AddComponent<ReportWindow>();
-            Reports.Opener = _window.Show;
+        private void Patch()
+        {
             _harmony = new Harmony(Guid);
             foreach (var patch in new[] { typeof(MenuPatch), typeof(EscapePatch), typeof(PointerPatch), typeof(GameKeysPatch),
                 typeof(SlotKeysPatch), typeof(ModKeysPatch), typeof(LoadPatch), typeof(SavePatch),
@@ -67,12 +91,12 @@ namespace BlackBox
                 }
         }
 
-        private ConfigEntry<int> Megabytes(string key, int value, int least, int most, string text) =>
-            Config.Bind("Memory", key, value, new ConfigDescription(text, new AcceptableValueRange<int>(least, most)));
+        private Setting<int> Megabytes(string key, int value, int least, int most, string text) =>
+            new Setting<int>(Config, "Memory", key, value, text, new AcceptableValueRange<int>(least, most));
 
-        private ConfigEntry<int> Recording(string key, int value, string text) =>
-            Config.Bind("Recording the game", key, value, new ConfigDescription(text
-                + " The most memory for it, the oldest going first; 0 turns it off.", new AcceptableValueRange<int>(0, 100)));
+        private Setting<int> Recording(string key, int value, string text) =>
+            new Setting<int>(Config, "Recording the game", key, value,
+                text + " The most memory for it, the oldest going first; 0 turns it off.", new AcceptableValueRange<int>(0, 100));
 
         private void Apply()
         {
@@ -92,9 +116,22 @@ namespace BlackBox
             ReportWriter.Poll();
             SessionRecord.Tick();
             GameRecorder.Tick();
-            if (_key.Value.IsDown())
-                _window.Toggle();
-            _window.Tick(_pauseButton.Value);
+            try
+            {
+                if (_key.Value.IsDown())
+                    if (_window)
+                        _window.Toggle();
+                    else // It could not be made. A report can still be.
+                        ReportWriter.Begin(null, null, path => _log.LogMessage("Report: " + (path ?? "failed")));
+                if (_window)
+                    _window.Tick(_pauseButton.Value);
+            }
+            catch (Exception e)
+            {
+                if (!_windowFailed)
+                    Error("The report window failed: " + e);
+                _windowFailed = true;
+            }
         }
 
         private void OnApplicationQuit() => SessionRecord.Finish();

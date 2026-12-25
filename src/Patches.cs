@@ -120,7 +120,7 @@ namespace BlackBox
             }
             catch (Exception e)
             {
-                GameRecorder.Sleep.Failed(e);
+                GameRecorder.Sleep.Failed(e, Time.realtimeSinceStartup);
             }
         }
 
@@ -143,7 +143,7 @@ namespace BlackBox
             if (!GameRecorder.RecordingSleep)
                 return;
             try { Record(__instance, heightDiff, __state); }
-            catch (Exception e) { GameRecorder.Sleep.Failed(e); }
+            catch (Exception e) { GameRecorder.Sleep.Failed(e, Time.realtimeSinceStartup); }
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

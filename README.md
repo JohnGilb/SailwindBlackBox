@@ -65,16 +65,17 @@ than a tenth of a millisecond a frame, and about a millisecond for the few frame
 
 Whatever your mod logs through BepInEx is recorded already, Debug lines included, with nothing for you to do.
 
-To record more, copy one file into your mod. Your mod doesn't need Black Box to be installed:
+To record more, copy [one file](https://raw.githubusercontent.com/JohnGilb/SailwindBlackBox/main/client/BlackBoxClient.cs) into your
+mod and call it from `Awake`. Players of your mod don't need Black Box:
 
 ```csharp
-var box = BlackBoxClient.Register("com.example.mymod");
-var speeds = box.Buffer("speeds.csv", maxMegabytes: 1);
-speeds.Write("12.5,270");
+var box = BlackBoxClient.Register("com.example.mymod"); // your GUID
+_speeds = box.Buffer("speeds.csv", maxMegabytes: 1);    // a field: write to it whenever you like
+_speeds.Write("12.5,270");
 box.AddFile("state.json", () => MyState.ToJson());
 ```
 
-See [docs/Modding.md](docs/Modding.md).
+[docs/Modding.md](docs/Modding.md) has a whole example, how to check that it works, and the rest of what you can record.
 
 ## Building
 

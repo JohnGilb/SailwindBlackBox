@@ -5,23 +5,56 @@ is all you need, you are done.
 
 ## Setting up
 
-1. Copy [`client/BlackBoxClient.cs`](../client/BlackBoxClient.cs) into your project. Don't reference `BlackBox.dll`.
-2. Add a soft dependency, so that Black Box loads first:
+1. Copy [`BlackBoxClient.cs`](https://raw.githubusercontent.com/JohnGilb/SailwindBlackBox/main/client/BlackBoxClient.cs) into your
+   project, as it is. Don't reference `BlackBox.dll`.
+2. Register in `Awake`, and record something:
 
    ```csharp
-   [BepInDependency("com.johngilb.blackbox", BepInDependency.DependencyFlags.SoftDependency)]
-   ```
-
-3. Register in `Awake`:
-
-   ```csharp
+   using BepInEx;
    using BlackBoxReports;
 
-   var box = BlackBoxClient.Register("com.example.mymod");
+   [BepInPlugin("com.example.mymod", "My Mod", "1.0.0")]
+   public class MyPlugin : BaseUnityPlugin
+   {
+       private BlackBoxClient.Buffer _speeds;
+
+       private void Awake()
+       {
+           var box = BlackBoxClient.Register("com.example.mymod"); // your own GUID
+           _speeds = box.Buffer("speeds.txt");
+           _speeds.Write("My Mod is recording");
+           box.AddSummary(() => "everything is fine");
+       }
+   }
    ```
 
-Without Black Box, `Register` still gives you an object, and everything on it does nothing. A complete example is in
-[`samples/BlackBoxSample`](../samples/BlackBoxSample/SamplePlugin.cs).
+That is all. Players don't need Black Box: without it, the same calls do nothing.
+
+[`samples/BlackBoxSample`](../samples/BlackBoxSample/SamplePlugin.cs) is a complete mod that uses nearly everything below.
+
+### Check that it works
+
+Start the game with Black Box and your mod. In the main menu, press **Ctrl+F12** and click **Write report**: the folder with the zip
+opens. In the zip, `mods/com.example.mymod/speeds.txt` has your line, and `summary.txt` lists your mod under "mods recording here".
+
+If something is missing, look in `summary.txt` under "trouble making this report", which has whatever your callbacks threw, and in the
+BepInEx log for a warning from "Black Box client". Each kind of call that fails is logged there once.
+
+### Loading order
+
+You don't have to care. If Black Box loads after your mod, what you set up and wrote until then (up to 100 calls) is passed on to it.
+
+Only `box.Installed` and `buffer.Enabled` can still be false in your `Awake` for that reason. If you look at them there, have Black Box
+load first:
+
+```csharp
+[BepInDependency("com.johngilb.blackbox", BepInDependency.DependencyFlags.SoftDependency)]
+```
+
+### Keeping your copy up to date
+
+You don't need to. Your copy goes on working with newer versions of Black Box. Copy the file again when you want something it
+doesn't have yet.
 
 ## What you can record
 

@@ -7,6 +7,7 @@ namespace BlackBoxSample
 {
     /// <summary>Everything a mod can do with Black Box. Works the same, and records nothing, without it.</summary>
     [BepInPlugin(Guid, "Black Box Sample", "1.0.0")]
+    // Optional: only so that box.Installed is already right in Awake.
     [BepInDependency("com.johngilb.blackbox", BepInDependency.DependencyFlags.SoftDependency)]
     public sealed class SamplePlugin : BaseUnityPlugin
     {

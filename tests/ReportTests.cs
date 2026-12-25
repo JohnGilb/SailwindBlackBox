@@ -341,5 +341,77 @@ namespace BlackBox.Tests
                 StringAssert.Contains("client mark", files["log.txt"]);
             }
         }
+
+        /// <summary>A copy of Black Box under another name, as it is before it has been loaded.</summary>
+        private static byte[] Renamed(string name)
+        {
+            using (var module = Mono.Cecil.AssemblyDefinition.ReadAssembly(typeof(Reports).Assembly.Location))
+            using (var copy = new MemoryStream())
+            {
+                module.Name.Name = name;
+                module.MainModule.Name = name + ".dll";
+                module.Write(copy);
+                return copy.ToArray();
+            }
+        }
+
+        [Test]
+        public void WhatAModDidBeforeBlackBoxLoadedIsPassedOn()
+        {
+            var box = BlackBoxClient.Register("com.a.early", "LateBox");
+            var buffer = box.Buffer("a.csv", 1);
+            buffer.Write("columns", header: true);
+            buffer.Write("1");
+            box.AddSummary(() => "early");
+            Assert.AreSame(buffer, box.Buffer("a.csv", 1));
+            Assert.IsFalse(box.Installed || buffer.Enabled);
+
+            var late = System.Reflection.Assembly.Load(Renamed("LateBox"));
+            Assert.IsTrue(box.Installed && buffer.Enabled);
+            buffer.Write("2");
+            CollectionAssert.AreEqual(new[] { "columns", "1", "2" }, buffer.Lines());
+            var report = late.GetType("BlackBox.Reports").GetMethod("Register").Invoke(null, new object[] { "com.a.early" });
+            var summary = (Func<string>)report.GetType().GetProperty("Summary", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).GetValue(report);
+            Assert.AreEqual("early", summary());
+        }
+
+        [Test]
+        public void WithoutBlackBoxTheClientHoldsOnToLittle()
+        {
+            var box = BlackBoxClient.Register("com.a.alone", "NeverBox");
+            var buffer = box.Buffer("a.csv");
+            for (int i = 0; i < 1000; i++)
+                buffer.Write(i.ToString());
+            Assert.IsFalse(box.Waits);
+            System.Reflection.Assembly.Load(Renamed("NeverBox"));
+            CollectionAssert.AreEqual(Enumerable.Range(0, 99).Select(i => i.ToString()), buffer.Lines(), "the first ones, after the buffer itself");
+        }
+
+        [Test]
+        public void ACallThatFailsIsLoggedOnceAndNotThrown()
+        {
+            var heard = new List<string>();
+            var listener = new Listener { Heard = heard };
+            BepInEx.Logging.Logger.Listeners.Add(listener);
+            try
+            {
+                var box = BlackBoxClient.Register("com.a.failing", "BlackBox");
+                for (int i = 0; i < 3; i++)
+                    box.Do("Something", () => throw new InvalidOperationException("oh no"));
+            }
+            finally
+            {
+                BepInEx.Logging.Logger.Listeners.Remove(listener);
+            }
+            Assert.AreEqual(1, heard.Count);
+            StringAssert.Contains("com.a.failing: Something failed. System.InvalidOperationException: oh no", heard[0]);
+        }
+
+        private sealed class Listener : BepInEx.Logging.ILogListener
+        {
+            public List<string> Heard;
+            public void LogEvent(object sender, BepInEx.Logging.LogEventArgs e) => Heard.Add(e.Data.ToString());
+            public void Dispose() { }
+        }
     }
 }

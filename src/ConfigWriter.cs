@@ -22,7 +22,7 @@ namespace BlackBox
                     sb.Append(section == null ? "" : "\n").Append('[').Append(section = key.Section).Append("]\n");
                 if (except.Contains(key.Key) || except.Contains(key.Section + "." + key.Key))
                 {
-                    sb.Append("# ").Append(key.Key).Append(": left out by the mod\n");
+                    sb.Append("# ").Append(key.Key).Append(" (left out by the mod)\n");
                     continue;
                 }
                 var entry = config[key];

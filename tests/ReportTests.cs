@@ -149,7 +149,7 @@ namespace BlackBox.Tests
             string text = files["config/com.test.mod.cfg"];
             StringAssert.Contains("# changed; default: 80\nPort = 81\n", text);
             StringAssert.Contains("Host = local", text);
-            StringAssert.Contains("# Key: left out by the mod", text);
+            StringAssert.Contains("# Key (left out by the mod)", text);
             Assert.IsFalse(files.Values.Any(v => v.Contains("my-private-value") || v.Contains("left-behind")));
             mod.IncludeConfig(null);
             Assert.IsFalse(Report().ContainsKey("config/com.test.mod.cfg"));
@@ -167,6 +167,7 @@ namespace BlackBox.Tests
         {
             var mod = Reports.Register("com.test.mod");
             mod.Buffer("a.txt").Write("from then");
+            mod.IncludeConfig(Settings(), "Key");
             mod.AddFile("always.txt", () => "yes", inSessions: true);
             mod.AddFile("report-only.txt", () => "no");
             string path = Path.Combine(_folder, "session-20260102-030405.zip");
@@ -180,6 +181,8 @@ namespace BlackBox.Tests
             File.WriteAllText(Path.Combine(_folder, "slot2.save"), "the save");
             var files = Write(ReportWriter.Gather("later", info));
             Assert.AreEqual("from then\n", files["session/mods/com.test.mod/a.txt"]);
+            StringAssert.Contains("Port = 81", files["session/config/com.test.mod.cfg"]);
+            Assert.IsFalse(files.Values.Any(v => v.Contains("my-private-value")));
             Assert.AreEqual("yes", files["session/mods/com.test.mod/always.txt"]);
             Assert.IsFalse(files.Keys.Any(k => k.Contains("report-only")));
             Assert.IsFalse(files.ContainsKey("log.txt"), "this session's log would only mislead");

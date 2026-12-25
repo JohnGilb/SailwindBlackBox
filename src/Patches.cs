@@ -21,7 +21,7 @@ namespace BlackBox
     [HarmonyPatch(typeof(StartMenu), "LateUpdate")]
     internal static class EscapePatch
     {
-        private static bool Prefix() => !ReportWindow.IsOpen;
+        private static bool Prefix() => !ReportWindow.TakesEscape;
     }
 
     /// <summary>While the note is typed, its letters must not move the player or pick things up.</summary>

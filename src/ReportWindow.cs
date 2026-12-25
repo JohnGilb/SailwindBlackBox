@@ -18,6 +18,7 @@ namespace BlackBox
         private static ReportWindow _shown;
         private static Rect _area;
         private static bool _typing;
+        private static int _escapeFrame = -10;
 
         private bool _open, _modded, _fromMenu, _tookCursor;
         private string _note = "", _message = "", _messageShown = "", _path;
@@ -27,6 +28,9 @@ namespace BlackBox
         private GUIStyle _panel, _text, _title, _button, _chosenButton, _field;
 
         internal static bool IsOpen => _shown && _shown._open;
+
+        /// <summary>True while Escape is ours, which includes the press that closed the window: the game looks after we have.</summary>
+        internal static bool TakesEscape => IsOpen || Time.frameCount <= _escapeFrame + 1;
 
         /// <summary>True while the note is being typed, when keys must do nothing else.</summary>
         internal static bool Typing => _shown && _typing;
@@ -109,6 +113,7 @@ namespace BlackBox
         {
             if (_panel == null)
                 MakeStyles();
+            GUI.depth = -1000; // in front of other mods' windows
             var before = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1f));
             float right = Screen.width / Scale - Margin, bottom = Screen.height / Scale - Margin;
@@ -119,6 +124,7 @@ namespace BlackBox
                 if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
                 {
                     e.Use();
+                    _escapeFrame = Time.frameCount;
                     Close();
                 }
                 else if (e.type == EventType.MouseDown && !_area.Contains(e.mousePosition))

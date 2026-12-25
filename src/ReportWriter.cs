@@ -111,12 +111,7 @@ namespace BlackBox
                 AddRecordings(package, mods, trouble, session: false);
                 AddGameLogs(package, previous: true);
             }
-            foreach (var mod in mods)
-            {
-                string config = Ask(mod, "settings", trouble, mod.ConfigText);
-                if (config != null)
-                    package.AddText("config/" + mod.Id + ".cfg", config);
-            }
+            AddSettings(package, mods, trouble);
             if (save != null)
                 package.AddCopy("gamesave/" + Path.GetFileName(save), save);
             package.AddText("summary.txt", Summary(note, earlier, mods, trouble));
@@ -131,6 +126,7 @@ namespace BlackBox
             package.AddText(SessionRecord.InfoFile, info);
             AddRecordings(package, mods, trouble, session: true);
             AddGameLogs(package, previous: false);
+            AddSettings(package, mods, trouble);
             package.AddText("summary.txt", Summary(null, null, mods, trouble));
             return package;
         }
@@ -154,6 +150,17 @@ namespace BlackBox
                     else if (content is string text && text.Length > 0)
                         package.AddText(folder + file.Name, text);
                 }
+            }
+        }
+
+        // Only of mods that asked for it.
+        private static void AddSettings(Package package, List<ModReport> mods, List<string> trouble)
+        {
+            foreach (var mod in mods)
+            {
+                string config = Ask(mod, "settings", trouble, mod.ConfigText);
+                if (config != null)
+                    package.AddText("config/" + mod.Id + ".cfg", config);
             }
         }
 

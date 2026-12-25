@@ -4,13 +4,15 @@ A mod for [Sailwind](https://store.steampowered.com/app/1764530/Sailwind/) that 
 in your game. It keeps every mod's recent log in memory, records what your ship and the game are doing, and packs it into one zip
 when you have a problem to report. It is just as useful for the base game, with no other mods installed.
 
-Status: 0.1.0, in development. Not released yet.
-
 AI Tools were used in the development of this mod.
 
 ## For players
 
-Install [BepInEx 5](https://github.com/BepInEx/BepInEx), then put `BlackBox.dll` in `BepInEx/plugins/BlackBox`.
+1. Install [BepInEx 5](https://github.com/BepInEx/BepInEx/releases), if you have no mods yet.
+2. Download `BlackBox.zip` from the [latest release](https://github.com/JohnGilb/SailwindBlackBox/releases/latest).
+3. Unzip it into `BepInEx/plugins` in the game's folder, so that you have `BepInEx/plugins/BlackBox/BlackBox.dll`.
+
+It may come with another mod you have. That is fine: when there are two, the newest is used.
 
 When something goes wrong:
 
@@ -84,7 +86,7 @@ box.AddFile("state.json", () => MyState.ToJson());
 
 `dotnet build BlackBox.csproj -c Release`, with `-p:SailwindDir=...` if the game is somewhere else and `-p:DeployToGame=true` to
 copy it into the plugins folder. `dotnet test tests` runs the tests, which don't need the game running. `CreateZip.ps1` makes the
-release zip.
+release zip, and says how to release it.
 
 ## License
 

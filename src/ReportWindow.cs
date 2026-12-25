@@ -5,20 +5,20 @@ using UnityEngine;
 namespace BlackBox
 {
     /// <summary>
-    /// "Report a problem" in the bottom right corner while the game's settings menu is open, and the window it opens.
+    /// "Report Issue" in the bottom right corner while the game's settings menu is open, and the window it opens.
     /// Enabled only then, as Unity spends time on any object with an OnGUI.
     /// </summary>
     internal sealed class ReportWindow : MonoBehaviour
     {
         private const int SessionsShown = 5;
-        private const float Width = 380f, Margin = 24f;
+        private const float Width = 400f, ButtonWidth = 250f, Margin = 24f;
         private const string NoteName = "BlackBoxNote";
 
         private static ReportWindow _shown;
         private static Rect _area;
         private static bool _typing;
 
-        private bool _open;
+        private bool _open, _modded;
         private string _note = "", _message = "", _path;
         private List<SessionRecord.Info> _sessions = new List<SessionRecord.Info>();
         private SessionRecord.Info _chosen;
@@ -42,7 +42,11 @@ namespace BlackBox
 
         private void Awake() => enabled = false;
 
-        private void OnEnable() => _shown = this;
+        private void OnEnable()
+        {
+            _shown = this;
+            _modded = GameInfo.Modded;
+        }
 
         private void OnDisable()
         {
@@ -70,8 +74,8 @@ namespace BlackBox
             else
             {
                 _typing = false;
-                _area = new Rect(right - 200f, bottom - 40f, 200f, 40f);
-                if (GUI.Button(_area, "Report a problem", _button))
+                _area = new Rect(right - ButtonWidth, bottom - 40f, ButtonWidth, 40f);
+                if (GUI.Button(_area, WhereToPost.Title(_modded), _button))
                 {
                     _open = true;
                     _sessions = SessionRecord.Earlier();
@@ -84,9 +88,14 @@ namespace BlackBox
         private void Contents()
         {
             GUILayout.BeginVertical();
-            GUILayout.Label("Report a problem", _title);
-            GUILayout.Label("Saves a zip to send to whoever makes the mod: your mods' recent logs, the list of mods, this save, and "
-                + "what mods recorded for it. Mods write their own logs, so look through it first if you'd rather. Nothing is sent for you.", _text);
+            GUILayout.Label(WhereToPost.Title(_modded), _title);
+            GUILayout.Label(_modded
+                ? "Saves a zip with your mods' recent logs, the list of mods, this save, and what mods recorded for it. Mods write "
+                  + "their own logs, so look through it first if you'd rather. Nothing is sent for you."
+                : "Saves a zip with the game's recent logs and this save. Nothing is sent for you.", _text);
+            GUILayout.Label(WhereToPost.Advice(_modded), _text);
+            if (GUILayout.Button("Open the Sailwind Discord", _button))
+                Application.OpenURL(WhereToPost.DiscordUrl);
 
             GUILayout.Label("When did it happen?", _text);
             if (GUILayout.Button("This session", _chosen == null ? _chosenButton : _button))

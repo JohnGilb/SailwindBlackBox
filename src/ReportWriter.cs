@@ -194,7 +194,7 @@ namespace BlackBox
             if (note != null)
                 sb.AppendLine("note: " + note);
             sb.AppendLine("black box: " + Plugin.Version);
-            sb.AppendLine("game: " + GameInfo.Versions);
+            sb.AppendLine("game: " + GameInfo.Versions + (GameInfo.Modded ? ", modded" : ", no other mods"));
             sb.AppendLine("game time: " + GameInfo.GameTime);
             sb.AppendLine("this session: started " + SessionRecord.Started.ToString("yyyy-MM-dd HH:mm:ss") + " local");
             if (earlier != null)

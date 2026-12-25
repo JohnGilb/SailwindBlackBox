@@ -12,10 +12,16 @@ Install [BepInEx 5](https://github.com/BepInEx/BepInEx), then put `BlackBox.dll`
 When something goes wrong:
 
 - press **Ctrl+F12** to save a report at once, or
-- open the settings menu (Esc) and click **Report a problem** in the bottom right corner. There you can add a note, or
+- open the settings menu (Esc) and click **Report Issue** in the bottom right corner. There you can add a note, or
   report something that happened in an earlier session. It is also there in the main menu, for after a crash.
 
-The zip goes in `SailwindReports` in your save folder. Send it to whoever makes the mod. Black Box never sends anything itself.
+The zip goes in `SailwindReports` in your save folder. Post it with a description of the issue on the
+[official Sailwind Discord](https://discord.gg/u4C8RQG6X9). Black Box never sends anything itself.
+
+- **Modded game** (any mod besides Black Box): in `#modding-discussion`.
+- **Base game**: in one of the bug report channels, like `#bugs-boats-and-physics` or `#bugs-ui-and-controls`.
+
+The button says which of the two you have.
 
 ### What is in a report
 

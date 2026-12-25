@@ -38,6 +38,9 @@ namespace BlackBox
             .OrderBy(i => i.Metadata.Name, StringComparer.OrdinalIgnoreCase)
             .Select(i => i.Metadata.Name + " " + i.Metadata.Version + " (" + i.Metadata.GUID + ")").ToList(), new List<string>());
 
+        /// <summary>Whether any mod but this one is installed. If that can't be told, one is likely.</summary>
+        internal static bool Modded => Try(() => WhereToPost.IsModded(BepInEx.Bootstrap.Chainloader.PluginInfos.Keys), true);
+
         private static T Try<T>(Func<T> ask, T otherwise)
         {
             try { return ask(); }

@@ -34,7 +34,7 @@ namespace BlackBox
             _key = Config.Bind("Report", "ReportKey", new KeyboardShortcut(KeyCode.F12, KeyCode.LeftControl),
                 "Writes a problem report at once: a zip in SailwindReports in the save folder, to send with a bug report.");
             _pauseButton = Config.Bind("Report", "PauseMenuButton", true,
-                "Show \"Report a problem\" in the corner while the settings menu is open.");
+                "Show \"Report Issue\" in the corner while the settings menu is open.");
             _sessions = Config.Bind("Report", "SessionsKept", 3, new ConfigDescription(
                 "How many earlier sessions to keep on disk, so a problem can be reported after the game was closed. 0 keeps none.",
                 new AcceptableValueRange<int>(0, 10)));

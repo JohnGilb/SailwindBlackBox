@@ -1,0 +1,26 @@
+bin/
+obj/
+.vs/
+*.user
+
+# AI agents' own files
+CLAUDE.md
+CLAUDE.local.md
+AGENTS.md
+AGENT.md
+GEMINI.md
+.claude/
+.codex/
+.gemini/
+.agents/
+.cursor/
+.cursorrules
+.cursorignore
+.windsurf/
+.windsurfrules
+.clinerules
+.roo/
+.aider*
+.mcp.json
+.github/copilot-instructions.md
+.github/instructions/

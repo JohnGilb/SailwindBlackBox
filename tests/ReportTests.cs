@@ -1,0 +1,252 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using BepInEx.Configuration;
+using BepInEx.Logging;
+using BlackBoxReports;
+using NUnit.Framework;
+
+namespace BlackBox.Tests
+{
+    public class ReportTests
+    {
+        private string _folder;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _folder = Path.Combine(Path.GetTempPath(), "BlackBoxTests-" + System.Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_folder);
+            GameInfo.SaveFolderOverride = _folder;
+            Reports.Forget();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            GameInfo.SaveFolderOverride = null;
+            Directory.Delete(_folder, true);
+        }
+
+        private Dictionary<string, string> Write(Package package)
+        {
+            string path = Path.Combine(_folder, "out.zip");
+            package.Write(path);
+            Assert.IsFalse(File.Exists(path + ".tmp"));
+            using (var zip = new ZipArchive(File.OpenRead(path), ZipArchiveMode.Read))
+                return zip.Entries.ToDictionary(e => e.FullName, e => { using (var r = new StreamReader(e.Open())) return r.ReadToEnd(); });
+        }
+
+        private Dictionary<string, string> Report(string note = null) => Write(ReportWriter.Gather(note, null));
+
+        private ConfigFile Settings()
+        {
+            string path = Path.Combine(_folder, "mod.cfg");
+            File.WriteAllText(path, "[Net]\nOldToken = left-behind-by-an-old-version\nKey = my-private-value\nPort = 81\n");
+            var config = new ConfigFile(path, false);
+            config.Bind("Net", "Key", "", "");
+            config.Bind("Net", "Port", 80, "");
+            config.Bind("Net", "Host", "local", "");
+            return config;
+        }
+
+        [Test]
+        public void EveryModsLogIsMergedInOrder()
+        {
+            var recorder = new LogRecorder(new MemoryBudget(1 << 20), 1 << 20);
+            var a = new ManualLogSource("Mod A");
+            var b = new ManualLogSource("Mod B");
+            recorder.LogEvent(a, new LogEventArgs("one", LogLevel.Debug, a));
+            System.Threading.Thread.Sleep(20);
+            recorder.LogEvent(b, new LogEventArgs("two", LogLevel.Error, b));
+            System.Threading.Thread.Sleep(20);
+            for (int i = 0; i < 5; i++) recorder.LogEvent(a, new LogEventArgs(null, LogLevel.Info, a));
+            var lines = LogRecorder.Merge(recorder.Snapshot()).ToList();
+            Assert.AreEqual(4, lines.Count);
+            StringAssert.IsMatch(@"^\d\d:\d\d:\d\d\.\d{3} D \[Mod A\] one$", lines[0]);
+            StringAssert.EndsWith(" E [Mod B] two", lines[1]);
+            StringAssert.EndsWith(" I [Mod A] ", lines[2]);
+            StringAssert.Contains("[Mod A] (its last line came 4 more times", lines[3]);
+        }
+
+        [Test]
+        public void SourcesWithoutEndShareARing()
+        {
+            var recorder = new LogRecorder(new MemoryBudget(1 << 24), 1 << 20);
+            for (int i = 0; i < 1000; i++) recorder.Add("source " + i, 'I', "x");
+            Assert.LessOrEqual(recorder.Snapshot().Count, 251);
+        }
+
+        [Test]
+        public void AReportHoldsWhatModsRecorded()
+        {
+            var mod = Reports.Register("com.test.mod");
+            var buffer = mod.Buffer("deep/log.jsonl", 1);
+            buffer.Write("{\"a\":1}");
+            string heard = "nothing";
+            mod.OnReport(note => { heard = note; buffer.Write("last"); });
+            mod.AddFile("state.txt", () => "state");
+            mod.AddFile("nothing.txt", () => null);
+            mod.AddBinaryFile("raw.bin", () => new byte[] { 65, 66 });
+            mod.AddSummary(() => "all\nwell");
+            mod.Mark("storm");
+            var files = Report("the note");
+            Assert.AreEqual("the note", heard);
+            Assert.AreEqual("{\"a\":1}\nlast\n", files["mods/com.test.mod/deep/log.jsonl"]);
+            Assert.AreEqual("state", files["mods/com.test.mod/state.txt"]);
+            Assert.AreEqual("AB", files["mods/com.test.mod/raw.bin"]);
+            Assert.IsFalse(files.ContainsKey("mods/com.test.mod/nothing.txt"));
+            StringAssert.Contains("note: the note", files["summary.txt"]);
+            StringAssert.Contains("    all", files["summary.txt"]);
+            StringAssert.Contains("[com.test.mod] Mark: storm", files["log.txt"]);
+        }
+
+        [Test]
+        public void RegisteringAgainCarriesOn()
+        {
+            Reports.Register("com.test.mod").Buffer("a.txt").Write("before");
+            Reports.Register("com.test.mod").AddFile("f.txt", () => "old");
+            Reports.Register("COM.test.mod").Buffer("A.txt").Write("after");
+            Reports.Register("com.test.mod").AddFile("f.txt", () => "new");
+            var files = Report();
+            Assert.AreEqual("before\nafter\n", files["mods/com.test.mod/a.txt"]);
+            Assert.AreEqual("new", files["mods/com.test.mod/f.txt"]);
+        }
+
+        [Test]
+        public void ACallbackThatThrowsCostsOnlyItsOwnFile()
+        {
+            var mod = Reports.Register("com.test.mod");
+            mod.AddFile("bad.txt", () => throw new InvalidOperationException("my mistake"));
+            mod.AddFile("good.txt", () => "good");
+            mod.AddSummary(() => throw new InvalidOperationException("another"));
+            mod.OnReport(_ => throw new InvalidOperationException("a third"));
+            var files = Report();
+            Assert.AreEqual("good", files["mods/com.test.mod/good.txt"]);
+            foreach (string text in new[] { "bad.txt failed", "my mistake", "another", "a third" })
+                StringAssert.Contains(text, files["summary.txt"]);
+        }
+
+        [Test]
+        public void SettingsStayOutUnlessTheModAsks()
+        {
+            Settings();
+            Reports.Register("com.test.mod").Buffer("a.txt").Write("x");
+            var files = Report();
+            Assert.IsFalse(files.Keys.Any(k => k.EndsWith(".cfg")));
+            Assert.IsFalse(files.Values.Any(v => v.Contains("my-private-value")));
+            StringAssert.Contains("com.test.mod: settings not included", files["summary.txt"]);
+        }
+
+        [Test]
+        public void SettingsAModIncludesLeaveOutWhatItNamesAndWhatItNeverDeclared()
+        {
+            var mod = Reports.Register("com.test.mod");
+            mod.IncludeConfig(Settings(), "net.key");
+            var files = Report();
+            string text = files["config/com.test.mod.cfg"];
+            StringAssert.Contains("# changed; default: 80\nPort = 81\n", text);
+            StringAssert.Contains("Host = local", text);
+            StringAssert.Contains("# Key: left out by the mod", text);
+            Assert.IsFalse(files.Values.Any(v => v.Contains("my-private-value") || v.Contains("left-behind")));
+            mod.IncludeConfig(null);
+            Assert.IsFalse(Report().ContainsKey("config/com.test.mod.cfg"));
+        }
+
+        [TestCase("..\\..\\evil.txt", "unnamed/unnamed/evil.txt")]
+        [TestCase("/abs/x.txt", "abs/x.txt")]
+        [TestCase("C:\\x.txt", "C_/x.txt")]
+        [TestCase("", "unnamed")]
+        [TestCase(null, "unnamed")]
+        public void NamesCannotLeadOutOfTheFolder(string name, string expected) => Assert.AreEqual(expected, Names.File(name));
+
+        [Test]
+        public void ASessionCanBeReportedLater()
+        {
+            var mod = Reports.Register("com.test.mod");
+            mod.Buffer("a.txt").Write("from then");
+            mod.AddFile("always.txt", () => "yes", inSessions: true);
+            mod.AddFile("report-only.txt", () => "no");
+            string path = Path.Combine(_folder, "session-20260102-030405.zip");
+            var start = new DateTime(2026, 1, 2, 3, 4, 5);
+            ReportWriter.GatherSession(SessionRecord.Describe(start, start.AddHours(1), false, "slot2.save")).Write(path);
+            var info = SessionRecord.Read(path);
+            Assert.AreEqual(start, info.Start);
+            Assert.AreEqual("slot2.save", info.Save);
+            StringAssert.Contains("didn't close normally", info.Label);
+
+            File.WriteAllText(Path.Combine(_folder, "slot2.save"), "the save");
+            var files = Write(ReportWriter.Gather("later", info));
+            Assert.AreEqual("from then\n", files["session/mods/com.test.mod/a.txt"]);
+            Assert.AreEqual("yes", files["session/mods/com.test.mod/always.txt"]);
+            Assert.IsFalse(files.Keys.Any(k => k.Contains("report-only")));
+            Assert.IsFalse(files.ContainsKey("log.txt"), "this session's log would only mislead");
+            Assert.AreEqual("the save", files["gamesave/slot2.save"]);
+            StringAssert.Contains("REPORTED FOR AN EARLIER SESSION", files["summary.txt"]);
+        }
+
+        [Test]
+        public void AFileThatIsNoSessionIsPassedOver()
+        {
+            string path = Path.Combine(_folder, "session-x.zip");
+            File.WriteAllText(path, "not a zip");
+            Assert.IsNull(SessionRecord.Read(path));
+        }
+
+        [Test]
+        public void OnlyTheEndOfAHugeLogIsTaken()
+        {
+            string log = Path.Combine(_folder, "Player.log");
+            using (var w = new StreamWriter(log))
+                for (int i = 0; i < 400000; i++) w.WriteLine("a line of the player log, number " + i + " of a great many");
+            var package = new Package(null);
+            using (File.Open(log, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite)) // as the game holds it
+            {
+                package.AddLog("logs/Player.log", log);
+                package.AddLog("logs/none.log", log + ".none");
+                var files = Write(package);
+                StringAssert.StartsWith("[... first ", files["logs/Player.log"]);
+                StringAssert.EndsWith("number 399999 of a great many\n", files["logs/Player.log"]);
+                Assert.AreEqual(1, files.Count);
+            }
+        }
+
+        [Test]
+        public void TheClientWorksWithAndWithoutBlackBox()
+        {
+            foreach (string assembly in new[] { "BlackBox", "NotInstalled" })
+            {
+                Reports.Forget();
+                var box = BlackBoxClient.Register("com.test.client", assembly);
+                bool installed = assembly == "BlackBox";
+                Assert.AreEqual(installed, box.Installed);
+                var buffer = box.Buffer("a.txt", 1, false);
+                Assert.AreEqual(installed, buffer.Enabled);
+                buffer.Write("gone");
+                buffer.Clear();
+                buffer.Write("columns", header: true);
+                box.AddFile("f.txt", () => "file");
+                box.AddBinaryFile("b.bin", () => new byte[] { 67 });
+                box.AddSummary(() => "client summary");
+                string heard = null;
+                box.OnReport(note => heard = note);
+                box.IncludeConfig(Settings(), "Key");
+                box.Mark("client mark");
+                var files = Report("n");
+                Assert.AreEqual(installed, files.ContainsKey("mods/com.test.client/a.txt"));
+                Assert.AreEqual(installed ? "n" : null, heard);
+                if (!installed)
+                    continue;
+                Assert.AreEqual("columns\n", files["mods/com.test.client/a.txt"]);
+                Assert.AreEqual("file", files["mods/com.test.client/f.txt"]);
+                Assert.AreEqual("C", files["mods/com.test.client/b.bin"]);
+                StringAssert.Contains("client summary", files["summary.txt"]);
+                StringAssert.Contains("Port = 81", files["config/com.test.client.cfg"]);
+                StringAssert.DoesNotContain("my-private-value", files["config/com.test.client.cfg"]);
+                StringAssert.Contains("client mark", files["log.txt"]);
+            }
+        }
+    }
+}

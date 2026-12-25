@@ -1,0 +1,71 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+using UnityEngine;
+
+namespace BlackBox
+{
+    /// <summary>One sail as the ship recorder reads it: how far it is set, how far its sheets are out, and its angle.</summary>
+    internal sealed class SailReadings
+    {
+        private readonly RopeController _reef, _mid, _left, _right;
+
+        internal readonly HingeJoint Hinge;
+        internal readonly string Id, Name;
+
+        private SailReadings(Mast mast, Sail sail, SailConnections ropes)
+        {
+            Name = sail.sailName;
+            Id = Measure.Name(mast) + " " + sail.sailName + " @" + sail.GetCurrentInstallHeight().ToString("F1", CultureInfo.InvariantCulture);
+            Hinge = sail.GetComponent<HingeJoint>();
+            _reef = ropes.reefController;
+            // A square topsail turns with the sail below it, whose sheets are its own.
+            var mirror = sail.GetComponent<SquareTopsailAngleMirror>();
+            for (int i = 0; i < 8 && mirror && mirror.sailBelow && mirror.sailBelow.GetComponent<SailConnections>(); i++)
+            {
+                ropes = mirror.sailBelow.GetComponent<SailConnections>();
+                mirror = mirror.sailBelow.GetComponent<SquareTopsailAngleMirror>();
+            }
+            _mid = ropes.angleControllerMid;
+            _left = ropes.angleControllerLeft;
+            _right = ropes.angleControllerRight;
+        }
+
+        internal static List<SailReadings> Of(Rigidbody body)
+        {
+            var found = new List<SailReadings>();
+            var refs = body.GetComponent<BoatRefs>();
+            if (!refs || refs.masts == null)
+                return found;
+            foreach (var mast in refs.masts)
+            {
+                if (!mast || mast.sails == null)
+                    continue;
+                foreach (var hung in mast.sails)
+                {
+                    var sail = hung ? hung.GetComponent<Sail>() : null;
+                    var ropes = hung ? hung.GetComponent<SailConnections>() : null;
+                    if (sail && ropes)
+                        found.Add(new SailReadings(mast, sail, ropes));
+                }
+            }
+            return found;
+        }
+
+        /// <summary>[set, sheet] or [set, port sheet, starboard sheet], in %.</summary>
+        internal void Append(StringBuilder sb)
+        {
+            sb.Append('[');
+            float set = _reef ? _reef.currentLength : float.NaN;
+            if (_reef is RopeControllerSailReef reef && reef.reverseReefing)
+                set = 1f - set;
+            Json.AppendNumber(sb, set * 100f, 0);
+            foreach (var sheet in _mid ? new[] { _mid } : new[] { _left, _right })
+            {
+                sb.Append(',');
+                Json.AppendNumber(sb, sheet ? sheet.currentLength * 100f : float.NaN, 0);
+            }
+            sb.Append(']');
+        }
+    }
+}

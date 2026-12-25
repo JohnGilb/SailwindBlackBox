@@ -79,7 +79,10 @@ namespace BlackBox
             {
                 // Still busy, a frame later: saving failed, and the file is whatever had been written by then.
                 if (!(manager is null) && !(AccessTools.Field(typeof(SaveLoadManager), "busy")?.GetValue(manager) is true))
+                {
                     Saves.Made(SaveSlots.GetCurrentSavePath());
+                    GameRecorder.Event("saved", Path.GetFileName(SaveSlots.GetCurrentSavePath()));
+                }
             }
             catch (Exception e)
             {

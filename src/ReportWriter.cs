@@ -18,6 +18,7 @@ namespace BlackBox
     ///  - logs/: Player.log, Player-prev.log and LogOutput.log;
     ///  - config/: the settings of the mods that chose to include theirs, and no others;
     ///  - gamesave/: the current save;
+    ///  - game/: what we record of the game itself (<see cref="GameRecorder"/>);
     ///  - mods/GUID/: what each registered mod recorded or added;
     ///  - session/: for a problem in an earlier session, that session's record in place of this one's.
     /// </summary>
@@ -131,9 +132,9 @@ namespace BlackBox
         private static void AddRecordings(Package package, List<ModReport> mods, List<string> trouble, bool session)
         {
             package.AddLines("log.txt", LogRecorder.Merge(Recorder.Log.Snapshot()));
-            foreach (var mod in mods)
+            foreach (var mod in new[] { GameRecorder.Files }.Concat(mods))
             {
-                string folder = "mods/" + mod.Id + "/";
+                string folder = (mod == GameRecorder.Files ? "" : "mods/") + mod.Id + "/";
                 foreach (var buffer in mod.Buffers)
                     if (buffer.Size > 0)
                         package.AddLines(folder + buffer.Name, buffer.Snapshot());
@@ -228,6 +229,7 @@ namespace BlackBox
                 sb.AppendLine("  " + s.Name + ": " + s.Written + " lines" + (s.Dropped ? ", the oldest no longer held" : ""));
 
             sb.AppendLine();
+            sb.AppendLine("recording the game: " + GameRecorder.Status);
             sb.AppendLine("mods recording here (holding " + Kb(Recorder.ModBudget.Size) + "):" + (mods.Count == 0 ? " none" : ""));
             foreach (var mod in mods)
             {

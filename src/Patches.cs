@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using BepInEx.Configuration;
 using HarmonyLib;
 using UnityEngine;
@@ -82,6 +83,7 @@ namespace BlackBox
         {
             try
             {
+                GameRecorder.Event("loaded", backupIndex == 0 ? "slot " + SaveSlots.currentSlot : "slot " + SaveSlots.currentSlot + ", backup " + backupIndex);
                 Saves.Loading(backupIndex == 0 ? SaveSlots.GetCurrentSavePath() : SaveSlots.GetBackupPath(SaveSlots.currentSlot, backupIndex));
             }
             catch (Exception e)
@@ -96,5 +98,62 @@ namespace BlackBox
     internal static class SavePatch
     {
         private static void Postfix(SaveLoadManager __instance) => SessionRecord.Saving(__instance);
+    }
+
+    /// <summary>What the game's ship physics used in each step, for the sleep recording. Changes nothing.</summary>
+    [HarmonyPatch]
+    internal static class PhysicsStepPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            yield return AccessTools.Method(AccessTools.TypeByName("Crest.BoatProbes"), "FixedUpdate");
+        }
+
+        private static void Postfix(MonoBehaviour __instance, Vector3[] ____queryPoints, Vector3[] ____queryResultDisps,
+            Vector3[] ____queryResultVels, float[] ___appliedBuoyancyForces, float ___addedHullDrag)
+        {
+            if (!GameRecorder.RecordingSleep)
+                return;
+            try
+            {
+                Record(__instance, ____queryPoints, ____queryResultDisps, ____queryResultVels, ___appliedBuoyancyForces, ___addedHullDrag);
+            }
+            catch (Exception e)
+            {
+                GameRecorder.Sleep.Failed(e);
+            }
+        }
+
+        // Apart, so that the recorder is loaded inside the try.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void Record(Component probes, Vector3[] points, Vector3[] water, Vector3[] velocities, float[] lift, float drag) =>
+            SleepRecorder.OnStep(probes, points, water, velocities, lift, drag);
+    }
+
+    /// <summary>What each splash over the rail added to the bilge, for the sleep recording. Changes nothing.</summary>
+    [HarmonyPatch(typeof(BoatDamage), nameof(BoatDamage.Overflow))]
+    internal static class OverflowPatch
+    {
+        // Before other mods' prefixes: RadFixes adds the water in its own and skips the game's.
+        [HarmonyPriority(Priority.First)]
+        private static void Prefix(BoatDamage __instance, out float __state) => __state = __instance.waterLevel;
+
+        private static void Postfix(BoatDamage __instance, float heightDiff, float __state)
+        {
+            if (!GameRecorder.RecordingSleep)
+                return;
+            try { Record(__instance, heightDiff, __state); }
+            catch (Exception e) { GameRecorder.Sleep.Failed(e); }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void Record(BoatDamage damage, float depth, float before) => SleepRecorder.OnOverflow(damage, depth, before);
+    }
+
+    /// <summary>The game takes the player back to port, for one of its reasons.</summary>
+    [HarmonyPatch(typeof(Recovery), nameof(Recovery.RecoverPlayer))]
+    internal static class RecoveryPatch
+    {
+        private static void Prefix(RecoveryReason reason) => GameRecorder.Event("recovery", reason.ToString());
     }
 }

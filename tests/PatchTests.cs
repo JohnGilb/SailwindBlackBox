@@ -12,6 +12,10 @@ namespace BlackBox.Tests
     {
         private const BindingFlags Any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
+        // The game loads Crest itself; one of the patches finds it by name.
+        [OneTimeSetUp]
+        public void LoadCrest() => Assembly.Load("Crest");
+
         public static IEnumerable<Type> Patches() =>
             typeof(Plugin).Assembly.GetTypes().Where(t => t.GetCustomAttributes(typeof(HarmonyPatch), false).Any());
 
@@ -35,6 +39,6 @@ namespace BlackBox.Tests
         }
 
         [Test]
-        public void EveryPatchIsFound() => Assert.AreEqual(8, Patches().Count());
+        public void EveryPatchIsFound() => Assert.AreEqual(11, Patches().Count());
     }
 }

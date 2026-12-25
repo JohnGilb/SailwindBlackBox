@@ -66,6 +66,85 @@ memory to use. By default logs take at most 16 MB, recordings of the game 29 MB,
 used as it fills. Each recording of the game has its own limit under `[Recording the game]`; 0 turns it off. Together they take less
 than a tenth of a millisecond a frame, and about a millisecond for the few frames after you change boat, when her blueprint is taken.
 
+## How it works
+
+Black Box records into memory, in ring buffers: each has a fixed size, and new lines push out the oldest. They are only copied to
+disk at a few moments, so your disk isn't kept busy.
+
+```mermaid
+%%{init: {"flowchart": {"subGraphTitleMargin": {"top": 6, "bottom": 10}}}}%%
+flowchart TB
+    game["<b>Sailwind</b><br/>ship, player, events"]
+    logs["<b>Every mod's log</b><br/>with no work for the mod"]
+    mods["<b>Mods that join in</b><br/>whatever they record"]
+
+    subgraph memory["In memory only: each ring keeps the newest and drops the oldest"]
+        direction LR
+        b1[("Game<br/>recordings")] ~~~ b2[("Log lines")] ~~~ b3[("Mods' own<br/>buffers")]
+    end
+
+    game --> memory
+    logs --> memory
+    mods --> memory
+
+    memory --> save(["<b>The game saves or quits</b>"])
+    memory --> key(["<b>You press Ctrl+F12</b>"])
+
+    save -->|copied to disk| session["<b>Session record</b><br/>the last few are kept"]
+    key -->|copied to disk| report["<b>Report zip</b><br/>ready to post"]
+    session -->|"to report it later,<br/>as after a crash"| report
+
+    classDef source fill:#e6f1fb,stroke:#185fa5,color:#0c447c
+    classDef ring fill:#faeeda,stroke:#854f0b,color:#633806
+    classDef moment fill:#fbeaf0,stroke:#993556,color:#72243e
+    classDef disk fill:#eaf3de,stroke:#3b6d11,color:#27500a
+    class game,logs,mods source
+    class b1,b2,b3 ring
+    class save,key moment
+    class session,report disk
+```
+
+A session is recorded at most every two minutes, when the game saves, and once more when it quits.
+
+Much is recorded with no other mods. A mod can add its own part, as [Virtual Crew](https://github.com/JohnGilb/SailwindVirtualCrew)
+does.
+
+```mermaid
+%%{init: {"flowchart": {"rankSpacing": 10, "nodeSpacing": 30, "padding": 10, "subGraphTitleMargin": {"top": 6, "bottom": 14}}}}%%
+flowchart TB
+    subgraph auto["Black Box records by itself"]
+        direction TB
+        a1["<b>Ship</b><br/>place, speed, heel, wind,<br/>sails, rudder, bilge"]
+        a2["<b>Player and events</b><br/>needs, boarding, mooring,<br/>damage, stutters"]
+        a3["<b>Sleep</b><br/>the ship in every frame<br/>while you sleep aboard"]
+        a4["<b>Boats</b><br/>decks, parts, sails, joints"]
+        a5["<b>Logs</b><br/>every mod's recent lines"]
+        a6["<b>State and saves</b><br/>hardware, settings, items"]
+        a1 ~~~ a2 ~~~ a3 ~~~ a4 ~~~ a5 ~~~ a6
+    end
+
+    subgraph crew["Example: Virtual Crew adds"]
+        direction TB
+        c1["<b>Crew log</b><br/>every line, in detail"]
+        c2["<b>Orders and actions</b><br/>what was ordered, and<br/>what each crewman did"]
+        c3["<b>Other ships</b><br/>a log for each ship<br/>in the flotilla"]
+        c4["<b>Decks</b><br/>where the crew can<br/>walk and work"]
+        c5["<b>Decisions</b><br/>why the crew docked or<br/>set sail as they did"]
+        c6["<b>Crew and settings</b><br/>the roster and options"]
+        c1 ~~~ c2 ~~~ c3 ~~~ c4 ~~~ c5 ~~~ c6
+    end
+
+    auto ---> zip["<b>One report zip</b>"]
+    crew ---> zip
+
+    classDef box fill:#e6f1fb,stroke:#185fa5,color:#0c447c
+    classDef mod fill:#eeedfe,stroke:#534ab7,color:#3c3489
+    classDef disk fill:#eaf3de,stroke:#3b6d11,color:#27500a
+    class a1,a2,a3,a4,a5,a6 box
+    class c1,c2,c3,c4,c5,c6 mod
+    class zip disk
+```
+
 ## For mod authors
 
 Whatever your mod logs through BepInEx is recorded already, Debug lines included, with nothing for you to do.

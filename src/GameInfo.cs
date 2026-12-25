@@ -21,7 +21,19 @@ namespace BlackBox
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static string GameSaveFolder() => Application.persistentDataPath;
 
-        internal static string PlayerLog => Try(() => Application.consoleLogPath, null);
+        internal static string PlayerLogOverride;
+
+        internal static string PlayerLog => PlayerLogOverride ?? Try(() => Application.consoleLogPath, null);
+
+        /// <summary>The game's log of its launch before this one, which it renames as it starts.</summary>
+        internal static string PreviousPlayerLog
+        {
+            get
+            {
+                string player = PlayerLog;
+                return string.IsNullOrEmpty(player) ? null : Path.Combine(Path.GetDirectoryName(player), "Player-prev.log");
+            }
+        }
 
         internal static string BepInExLog => Try(() => Path.Combine(BepInEx.Paths.BepInExRootPath, "LogOutput.log"), null);
 

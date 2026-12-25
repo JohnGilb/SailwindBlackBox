@@ -54,6 +54,43 @@ namespace BlackBox
 
         private static string CurrentPath => Path.Combine(Folder, Prefix + Started.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".zip");
 
+        private const int MarkWithin = 8 * 1024 * 1024; // characters
+
+        /// <summary>Said in the game's own log as we start, to tell later which session a log is of.</summary>
+        internal static string Mark => MarkOf(CurrentPath);
+
+        // Named as its record is.
+        private static string MarkOf(string path) => "Black Box " + Path.GetFileNameWithoutExtension(path);
+
+        /// <summary>
+        /// Whether this is the game's log of that session. Times wouldn't tell: launches without a record come between,
+        /// as when nothing was saved in them, or Black Box was taken out.
+        /// </summary>
+        internal static bool IsLogOf(string log, Info session)
+        {
+            if (string.IsNullOrEmpty(log) || !File.Exists(log))
+                return false;
+            try
+            {
+                string mark = MarkOf(session.Path);
+                using (var reader = new StreamReader(Package.Open(log)))
+                {
+                    int read = 0;
+                    for (string line = reader.ReadLine(); line != null && read < MarkWithin; line = reader.ReadLine())
+                    {
+                        if (line.Contains(mark))
+                            return true;
+                        read += line.Length + 1;
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Plugin.Warn("Could not read " + Path.GetFileName(log) + ": " + e);
+            }
+            return false;
+        }
+
         /// <summary>The game is saving. It writes the file right after this, within the frame.</summary>
         internal static void Saving(SaveLoadManager manager)
         {

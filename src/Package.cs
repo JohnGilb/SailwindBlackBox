@@ -137,7 +137,7 @@ namespace BlackBox
         private static StreamWriter Writer(Stream stream) => new StreamWriter(stream, new UTF8Encoding(false));
 
         // The game and BepInEx hold their logs open.
-        private static FileStream Open(string path) => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        internal static FileStream Open(string path) => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
 
         private static IEnumerable<string> Tail(string path)
         {

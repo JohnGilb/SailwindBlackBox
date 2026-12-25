@@ -33,6 +33,8 @@ namespace BlackBox
             BepInEx.Logging.Logger.Listeners.Add(Recorder.Log);
 
             // Each step apart: one that fails costs only itself.
+            // By Unity, as BepInEx can be set to keep its own lines out of the game's log.
+            Step("mark the game's log", () => Debug.Log(SessionRecord.Mark));
             // BepInEx would write the file for each setting it reads, and lose the player's value when it can't.
             Config.SaveOnConfigSet = false;
             Step("read the settings", ReadSettings);

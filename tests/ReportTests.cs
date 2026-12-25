@@ -28,6 +28,7 @@ namespace BlackBox.Tests
         public void TearDown()
         {
             GameInfo.SaveFolderOverride = null;
+            GameInfo.PlayerLogOverride = null;
             Directory.Delete(_folder, true);
         }
 
@@ -272,6 +273,38 @@ namespace BlackBox.Tests
             var files = Write(ReportWriter.Gather(null, info));
             Assert.AreEqual("last", files["gamesave/slot2.save"]);
             StringAssert.Contains("as of now, as none of the session's saves was found", files["summary.txt"]);
+        }
+
+        // The log the game kept of the launch before this one, reported for the session of 2 January, 03:04:05.
+        private Dictionary<string, string> ReportWithPreviousLog(string previous)
+        {
+            GameInfo.PlayerLogOverride = Path.Combine(_folder, "Player.log");
+            File.WriteAllText(GameInfo.PlayerLogOverride, "at the last save\n");
+            var info = EndSession();
+            File.WriteAllText(GameInfo.PlayerLogOverride, "this launch\n");
+            if (previous != null)
+                File.WriteAllText(GameInfo.PreviousPlayerLog, previous);
+            return Write(ReportWriter.Gather(null, info));
+        }
+
+        [Test]
+        public void ACrashedSessionIsReportedWithTheEndOfItsLog()
+        {
+            var files = ReportWithPreviousLog("Loading\nBlack Box session-20260102-030405\nat the last save\nthe crash\n");
+            StringAssert.EndsWith("the crash\n", files["logs/Player-prev.log"]);
+            Assert.AreEqual("at the last save\n", files["session/logs/Player.log"]);
+            Assert.IsFalse(files.ContainsKey("logs/Player.log"), "this session's log would only mislead");
+            StringAssert.Contains("logs/Player-prev.log is the game's log of it", files["summary.txt"]);
+        }
+
+        [TestCase("Black Box session-20260102-040506\n", TestName = "TheLogOfAnotherSessionIsLeftOut")]
+        [TestCase("a launch without Black Box\n", TestName = "ALogOfNoKnownSessionIsLeftOut")]
+        [TestCase(null, TestName = "ThereMayBeNoPreviousLog")]
+        public void OnlyItsOwnLogGoesWithASession(string previous)
+        {
+            var files = ReportWithPreviousLog(previous);
+            Assert.IsFalse(files.Keys.Any(k => k.StartsWith("logs/")));
+            StringAssert.DoesNotContain("Player-prev.log", files["summary.txt"]);
         }
 
         [Test]

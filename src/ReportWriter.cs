@@ -20,11 +20,13 @@ namespace BlackBox
     ///  - gamesave/: the current save;
     ///  - game/: what we record of the game itself (<see cref="GameRecorder"/>);
     ///  - mods/GUID/: what each registered mod recorded or added;
-    ///  - session/: for a problem in an earlier session, that session's record in place of this one's.
+    ///  - session/: for a problem in an earlier session, that session's record in place of this one's. It ends at the
+    ///    last save if the game crashed, so when that was the launch before this one, logs/Player-prev.log has the rest.
     /// </summary>
     internal static class ReportWriter
     {
         private const int SlowMs = 50;
+        private const string PreviousLog = "logs/Player-prev.log";
 
         private static Thread _worker;
         private static volatile bool _finished;
@@ -102,16 +104,22 @@ namespace BlackBox
 
             // First, so that they are read before the game can save again and rename them.
             string slot = earlier == null ? GameInfo.SavePath : earlier.Save == null ? null : Path.Combine(GameInfo.SaveFolder, earlier.Save);
+            bool wholeLog = false;
             var saves = Saves.AddToReport(package, earlier == null ? Saves.Current : earlier.Saves, earlier != null, slot);
             if (earlier != null)
+            {
                 package.AddZip("session", earlier.Path);
+                wholeLog = SessionRecord.IsLogOf(GameInfo.PreviousPlayerLog, earlier);
+                if (wholeLog)
+                    package.AddLog(PreviousLog, GameInfo.PreviousPlayerLog);
+            }
             else
             {
                 AddRecordings(package, mods, trouble, session: false);
                 AddGameLogs(package, previous: true);
             }
             AddSettings(package, mods, trouble);
-            package.AddText("summary.txt", Summary(note, earlier, mods, trouble, saves));
+            package.AddText("summary.txt", Summary(note, earlier, wholeLog, mods, trouble, saves));
             return package;
         }
 
@@ -125,7 +133,7 @@ namespace BlackBox
             AddRecordings(package, mods, trouble, session: true);
             AddGameLogs(package, previous: false);
             AddSettings(package, mods, trouble);
-            package.AddText("summary.txt", Summary(null, null, mods, trouble, null));
+            package.AddText("summary.txt", Summary(null, null, false, mods, trouble, null));
             return package;
         }
 
@@ -165,10 +173,9 @@ namespace BlackBox
 
         private static void AddGameLogs(Package package, bool previous)
         {
-            string player = GameInfo.PlayerLog;
-            package.AddLog("logs/Player.log", player);
-            if (previous && !string.IsNullOrEmpty(player))
-                package.AddLog("logs/Player-prev.log", Path.Combine(Path.GetDirectoryName(player), "Player-prev.log"));
+            package.AddLog("logs/Player.log", GameInfo.PlayerLog);
+            if (previous)
+                package.AddLog(PreviousLog, GameInfo.PreviousPlayerLog);
             package.AddLog("logs/LogOutput.log", GameInfo.BepInExLog);
         }
 
@@ -192,7 +199,7 @@ namespace BlackBox
             }
         }
 
-        private static string Summary(string note, SessionRecord.Info earlier, List<ModReport> mods, List<string> trouble, List<string> saves)
+        private static string Summary(string note, SessionRecord.Info earlier, bool wholeLog, List<ModReport> mods, List<string> trouble, List<string> saves)
         {
             var sb = new StringBuilder();
             sb.AppendLine("Sailwind Black Box report");
@@ -207,7 +214,10 @@ namespace BlackBox
             {
                 sb.AppendLine();
                 sb.AppendLine("REPORTED FOR AN EARLIER SESSION: " + earlier.Label);
-                sb.AppendLine("  its logs, recordings and mods are in session/; everything else here is as of now.");
+                sb.AppendLine("  its logs, recordings and mods are in session/" + (earlier.Ended ? "" : ", up to the last time they were written") + ".");
+                if (wholeLog)
+                    sb.AppendLine("  " + PreviousLog + " is the game's log of it, to the very end.");
+                sb.AppendLine("  everything else here is as of now.");
             }
 
             if (saves != null && saves.Count > 0)

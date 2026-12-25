@@ -36,6 +36,7 @@ The window says which of the two you have.
 | `summary.txt` | your note, the game's version, your mods, and what mods had to say |
 | `log.txt` | the recent log lines of every mod, in order |
 | `logs/` | the game's and BepInEx's own logs |
+| `session/` | only for an earlier session: its logs and recordings. After a crash they end at one of its last saves; if that was the last time you played, `logs/Player-prev.log` has the game's log up to the crash |
 | `gamesave/` | the save the session was loaded from (in `start/`) and the last one made in it. The summary lists your other backups of that game, which aren't sent |
 | `game/` | what the game was doing, with or without mods (below) |
 | `mods/` | what mods recorded for the report |

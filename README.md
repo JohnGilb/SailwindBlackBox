@@ -6,6 +6,8 @@ when you have a problem to report. It is just as useful for the base game, with 
 
 Status: 0.1.0, in development. Not released yet.
 
+AI Tools were used in the development of this mod.
+
 ## For players
 
 Install [BepInEx 5](https://github.com/BepInEx/BepInEx), then put `BlackBox.dll` in `BepInEx/plugins/BlackBox`.

@@ -104,7 +104,8 @@ flowchart TB
     class session,report disk
 ```
 
-A session is recorded at most every two minutes, when the game saves, and once more when it quits.
+Each time the game saves, the session is recorded too, though no more than once every two minutes. It is recorded once more when
+the game quits.
 
 Much is recorded with no other mods. A mod can add its own part, as [Virtual Crew](https://github.com/JohnGilb/SailwindVirtualCrew)
 does.

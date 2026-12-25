@@ -5,8 +5,9 @@ using UnityEngine;
 namespace BlackBox
 {
     /// <summary>
-    /// "Report Issue" in the bottom right corner while the game's settings menu is open, and the window it opens.
-    /// Enabled only then, as Unity spends time on any object with an OnGUI.
+    /// "Report Issue" in the bottom right corner while the game's settings menu is open, and the window that it or the
+    /// hotkey opens. During play the window frees the mouse; the game goes on behind it. Enabled only when there is
+    /// something to show, as Unity spends time on any object with an OnGUI.
     /// </summary>
     internal sealed class ReportWindow : MonoBehaviour
     {
@@ -18,12 +19,17 @@ namespace BlackBox
         private static Rect _area;
         private static bool _typing;
 
-        private bool _open, _modded;
-        private string _note = "", _message = "", _path;
+        private bool _open, _modded, _fromMenu, _tookCursor;
+        private string _note = "", _message = "", _messageShown = "", _path;
         private List<SessionRecord.Info> _sessions = new List<SessionRecord.Info>();
         private SessionRecord.Info _chosen;
         private float _height = 330f;
         private GUIStyle _panel, _text, _title, _button, _chosenButton, _field;
+
+        internal static bool IsOpen => _shown && _shown._open;
+
+        /// <summary>True while the note is being typed, when keys must do nothing else.</summary>
+        internal static bool Typing => _shown && _typing;
 
         /// <summary>True while the mouse is on the window or button, or the note is being typed.</summary>
         internal static bool TakesInput
@@ -33,7 +39,7 @@ namespace BlackBox
                 if (!_shown)
                     return false;
                 Vector2 mouse = Input.mousePosition;
-                return _typing || _area.Contains(new Vector2(mouse.x, Screen.height - mouse.y) / Scale);
+                return Typing || _area.Contains(new Vector2(mouse.x, Screen.height - mouse.y) / Scale);
             }
         }
 
@@ -51,9 +57,52 @@ namespace BlackBox
         private void OnDisable()
         {
             _shown = null;
-            _typing = false;
-            _open = false;
+            Close();
+        }
+
+        /// <summary>Called every frame, also while disabled.</summary>
+        internal void Tick(bool menuButton)
+        {
+            if (_open && _fromMenu && !MenuPatch.SettingsOpen)
+                Close();
+            // Also when another of the game's menus has closed meanwhile, and locked the mouse again.
+            if (_open && Cursor.lockState == CursorLockMode.Locked)
+            {
+                MouseLook.ToggleMouseLookAndCursor(newState: false);
+                _tookCursor = true;
+            }
+            enabled = _open || menuButton && MenuPatch.SettingsOpen;
+        }
+
+        /// <summary>The hotkey: opens the window wherever the player is, or closes it.</summary>
+        internal void Toggle()
+        {
+            if (_open)
+                Close();
+            else if (!GameState.currentlyLoading)
+                Open();
+        }
+
+        private void Open()
+        {
+            // The report may be written minutes from now: this is when the player saw it.
+            Recorder.Log.Add("Black Box", 'I', "Mark: report window opened");
+            _open = true;
+            _fromMenu = MenuPatch.SettingsOpen;
+            _sessions = SessionRecord.Earlier();
+            _chosen = null;
             _message = "";
+        }
+
+        private void Close()
+        {
+            _open = false;
+            _typing = false;
+            if (!_tookCursor)
+                return;
+            _tookCursor = false;
+            if (GameState.playing && GameState.inCursorMenu && !MenuPatch.SettingsOpen)
+                MouseLook.ToggleMouseLookAndCursor(newState: true);
         }
 
         private void OnGUI()
@@ -66,6 +115,14 @@ namespace BlackBox
             if (_open)
             {
                 _area = new Rect(right - Width, bottom - _height, Width, _height);
+                var e = Event.current;
+                if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
+                {
+                    e.Use();
+                    Close();
+                }
+                else if (e.type == EventType.MouseDown && !_area.Contains(e.mousePosition))
+                    GUI.FocusControl(null);
                 GUILayout.BeginArea(_area, _panel);
                 Contents();
                 GUILayout.EndArea();
@@ -76,17 +133,16 @@ namespace BlackBox
                 _typing = false;
                 _area = new Rect(right - ButtonWidth, bottom - 40f, ButtonWidth, 40f);
                 if (GUI.Button(_area, WhereToPost.Title(_modded), _button))
-                {
-                    _open = true;
-                    _sessions = SessionRecord.Earlier();
-                    _chosen = null;
-                }
+                    Open();
             }
             GUI.matrix = before;
         }
 
         private void Contents()
         {
+            // Unity lays the window out first: what is in it may not change between that and drawing it.
+            if (Event.current.type == EventType.Layout)
+                _messageShown = _message;
             GUILayout.BeginVertical();
             GUILayout.Label(WhereToPost.Title(_modded), _title);
             GUILayout.Label(_modded
@@ -132,20 +188,20 @@ namespace BlackBox
             GUI.enabled = true;
             if (GUILayout.Button("Close", _button))
             {
-                _open = false;
+                Close();
                 GUI.FocusControl(null);
             }
             GUILayout.EndHorizontal();
-            if (_message.Length > 0)
-                GUILayout.Label(_message, _text);
+            if (_messageShown.Length > 0)
+                GUILayout.Label(_messageShown, _text);
             GUILayout.EndVertical();
             // As tall as what is in it, from the next frame.
             if (Event.current.type == EventType.Repaint)
                 _height = GUILayoutUtility.GetLastRect().height + _panel.padding.vertical;
         }
 
-        /// <summary>Writes a report in the background and tells the player where it is. Also the hotkey.</summary>
-        internal void WriteReport(string note, SessionRecord.Info earlier)
+        /// <summary>Writes a report in the background and tells the player where it is.</summary>
+        private void WriteReport(string note, SessionRecord.Info earlier)
         {
             note = string.IsNullOrEmpty(note) || note.Trim().Length == 0 ? null : note.Trim();
             bool begun = ReportWriter.Begin(note, earlier, path =>

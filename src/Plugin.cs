@@ -32,7 +32,7 @@ namespace BlackBox
             BepInEx.Logging.Logger.Listeners.Add(Recorder.Log);
 
             _key = Config.Bind("Report", "ReportKey", new KeyboardShortcut(KeyCode.F12, KeyCode.LeftControl),
-                "Writes a problem report at once: a zip in SailwindReports in the save folder, to send with a bug report.");
+                "Opens the report window, to write a problem report: a zip in SailwindReports in the save folder, to post with a bug report.");
             _pauseButton = Config.Bind("Report", "PauseMenuButton", true,
                 "Show \"Report Issue\" in the corner while the settings menu is open.");
             _sessions = Config.Bind("Report", "SessionsKept", 3, new ConfigDescription(
@@ -47,7 +47,8 @@ namespace BlackBox
 
             _window = gameObject.AddComponent<ReportWindow>();
             _harmony = new Harmony(Guid);
-            foreach (var patch in new[] { typeof(MenuPatch), typeof(PointerPatch), typeof(SavePatch) })
+            foreach (var patch in new[] { typeof(MenuPatch), typeof(EscapePatch), typeof(PointerPatch), typeof(GameKeysPatch),
+                typeof(SlotKeysPatch), typeof(ModKeysPatch), typeof(SavePatch) })
                 try
                 {
                     _harmony.CreateClassProcessor(patch).Patch();
@@ -74,9 +75,9 @@ namespace BlackBox
         private void Update()
         {
             ReportWriter.Poll();
-            _window.enabled = _pauseButton.Value && MenuPatch.SettingsOpen;
             if (_key.Value.IsDown())
-                _window.WriteReport(null, null);
+                _window.Toggle();
+            _window.Tick(_pauseButton.Value);
         }
 
         private void OnApplicationQuit() => SessionRecord.Finish();

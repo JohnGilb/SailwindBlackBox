@@ -83,8 +83,16 @@ namespace BlackBox
         {
             if (_open)
                 Close();
-            else if (!GameState.currentlyLoading)
+            else
+                Show();
+        }
+
+        /// <summary>Opens the window if it isn't open already. False while a game is loading.</summary>
+        internal bool Show()
+        {
+            if (!_open && !GameState.currentlyLoading)
                 Open();
+            return _open;
         }
 
         private void Open()

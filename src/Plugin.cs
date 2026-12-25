@@ -46,6 +46,7 @@ namespace BlackBox
             Apply();
 
             _window = gameObject.AddComponent<ReportWindow>();
+            Reports.Opener = _window.Show;
             _harmony = new Harmony(Guid);
             foreach (var patch in new[] { typeof(MenuPatch), typeof(EscapePatch), typeof(PointerPatch), typeof(GameKeysPatch),
                 typeof(SlotKeysPatch), typeof(ModKeysPatch), typeof(SavePatch) })
@@ -85,6 +86,7 @@ namespace BlackBox
         private void OnDestroy()
         {
             BepInEx.Logging.Logger.Listeners.Remove(Recorder.Log);
+            Reports.Opener = null;
             _harmony?.UnpatchSelf();
         }
 

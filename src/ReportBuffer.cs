@@ -41,6 +41,12 @@ namespace BlackBox
         /// <summary>Forgets everything written so far.</summary>
         public void Clear() => Ring.Clear();
 
+        /// <summary>
+        /// The lines it holds now, oldest first, as they will be in the report. A copy, and slow for a full buffer:
+        /// for tests and tools rather than every frame.
+        /// </summary>
+        public List<string> Lines() => Snapshot().ToList();
+
         internal IEnumerable<string> Snapshot() => Ring.Snapshot().Select(r => r.Text);
     }
 }

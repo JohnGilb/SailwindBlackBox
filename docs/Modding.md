@@ -65,6 +65,12 @@ box.Mark("storm started");
 box.OnReport(note => ship.Write("# reported"));
 ```
 
+**A button of your own** for the report window, if your mod has somewhere to put it:
+
+```csharp
+if (box.Installed && GUILayout.Button("Report Issue")) box.OpenWindow();
+```
+
 ## Your settings
 
 Settings are never in a report unless you include your own:
@@ -81,6 +87,7 @@ out, and their values are never read. If in doubt, don't include your settings.
 - Buffers can be written from any thread. Callbacks run on the main thread and hold up the game, so keep them short. Any that take
   50 ms or more are named in the summary.
 - A callback that throws costs only its own file. The error is in the summary.
+- `Lines()` on a buffer gives back what it holds, for your own tests and tools.
 - Asking again for the same mod, buffer or file gives the same one, so hot reloading works. New callbacks replace old ones.
 - Text is scrubbed of the user's profile folder and of what looks like a token or password. Binary files are not.
 - One mod's buffers can hold 32 MB and all mods' 64 MB, unless the player changes it. Past that, the largest gives way first.

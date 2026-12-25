@@ -230,6 +230,12 @@ namespace BlackBox.Tests
                 buffer.Write("gone");
                 buffer.Clear();
                 buffer.Write("columns", header: true);
+                CollectionAssert.AreEqual(installed ? new[] { "columns" } : new string[0], buffer.Lines());
+                Assert.AreEqual(installed, buffer.Size > 0);
+                Assert.IsFalse(box.OpenWindow()); // no window here
+                Reports.Opener = () => true;
+                Assert.AreEqual(installed, box.OpenWindow());
+                Reports.Opener = null;
                 box.AddFile("f.txt", () => "file");
                 box.AddBinaryFile("b.bin", () => new byte[] { 67 });
                 box.AddSummary(() => "client summary");

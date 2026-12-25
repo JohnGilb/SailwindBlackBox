@@ -8,6 +8,7 @@
 // Call BlackBoxClient.Register in Awake or later. MIT License, Copyright (c) 2026 JohnGilb.
 
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using BepInEx.Configuration;
 
@@ -33,24 +34,26 @@ namespace BlackBoxReports
                         continue;
                     Type reports = assembly.GetType("BlackBox.Reports");
                     if (reports != null)
-                        return new Mod(reports.GetMethod("Register").Invoke(null, new object[] { modGuid }));
+                        return new Mod(reports.GetMethod("Register").Invoke(null, new object[] { modGuid }), reports);
                 }
             }
             catch (Exception)
             {
                 // A Black Box this file doesn't know: as if there were none.
             }
-            return new Mod(null);
+            return new Mod(null, null);
         }
 
         /// <summary>Your mod's records. Safe from any thread.</summary>
         internal sealed class Mod
         {
             private readonly object _mod;
+            private readonly Type _reports;
 
-            internal Mod(object mod)
+            internal Mod(object mod, Type reports)
             {
                 _mod = mod;
+                _reports = reports;
             }
 
             /// <summary>Whether Black Box is installed.</summary>
@@ -114,6 +117,22 @@ namespace BlackBoxReports
                 Call("Mark", text);
             }
 
+            /// <summary>
+            /// Opens the report window, for a button of your own. Main thread only. False without Black Box, or while a
+            /// game is loading.
+            /// </summary>
+            internal bool OpenWindow()
+            {
+                try
+                {
+                    return _mod != null && (bool)_reports.GetMethod("OpenWindow").Invoke(null, null);
+                }
+                catch (Exception)
+                {
+                    return false;
+                }
+            }
+
             private object Call(string method, params object[] arguments)
             {
                 if (_mod == null)
@@ -135,6 +154,8 @@ namespace BlackBoxReports
             private readonly Action<string, bool> _write;
             private readonly Func<bool> _enabled;
             private readonly Action _clear;
+            private readonly Func<long> _size;
+            private readonly Func<List<string>> _lines;
 
             internal Buffer(object buffer)
             {
@@ -147,12 +168,16 @@ namespace BlackBoxReports
                     _write = (Action<string, bool>)Delegate.CreateDelegate(typeof(Action<string, bool>), buffer, type.GetMethod("Write"));
                     _enabled = (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), buffer, type.GetProperty("Enabled").GetGetMethod());
                     _clear = (Action)Delegate.CreateDelegate(typeof(Action), buffer, type.GetMethod("Clear"));
+                    _size = (Func<long>)Delegate.CreateDelegate(typeof(Func<long>), buffer, type.GetProperty("Size").GetGetMethod());
+                    _lines = (Func<List<string>>)Delegate.CreateDelegate(typeof(Func<List<string>>), buffer, type.GetMethod("Lines"));
                 }
                 catch (Exception)
                 {
                     _write = null;
                     _enabled = null;
                     _clear = null;
+                    _size = null;
+                    _lines = null;
                 }
             }
 
@@ -160,6 +185,18 @@ namespace BlackBoxReports
             internal bool Enabled
             {
                 get { return _enabled != null && _enabled(); }
+            }
+
+            /// <summary>The memory it holds now, in bytes.</summary>
+            internal long Size
+            {
+                get { return _size == null ? 0 : _size(); }
+            }
+
+            /// <summary>A copy of the lines it holds now, oldest first. Slow for a full buffer: for tests and tools.</summary>
+            internal List<string> Lines()
+            {
+                return _lines == null ? new List<string>() : _lines();
             }
 
             /// <summary>Adds a line; the oldest go when there is no more room.</summary>

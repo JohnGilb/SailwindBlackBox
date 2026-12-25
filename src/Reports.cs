@@ -32,6 +32,14 @@ namespace BlackBox
             }
         }
 
+        /// <summary>
+        /// Opens the report window, as the hotkey does, for a mod that has a button of its own for it. Main thread only.
+        /// False if it can't be shown now, which is while a game is loading.
+        /// </summary>
+        public static bool OpenWindow() => Opener != null && Opener();
+
+        internal static Func<bool> Opener;
+
         internal static List<ModReport> All()
         {
             lock (Mods)

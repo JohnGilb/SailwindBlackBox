@@ -179,13 +179,11 @@ namespace BlackBox
                 GUI.FocusControl(null);
             }
             GUI.enabled = true;
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Open folder", _button))
-            {
-                Directory.CreateDirectory(ReportWriter.Folder);
-                Application.OpenURL("file:///" + ReportWriter.Folder.Replace('\\', '/'));
-            }
+            // Nothing to find or copy before there is a report.
             GUI.enabled = _path != null;
+            if (GUILayout.Button("Open folder where reports are saved", _button))
+                OpenFolder();
+            GUILayout.BeginHorizontal();
             if (GUILayout.Button("Copy path", _button))
             {
                 GUIUtility.systemCopyBuffer = _path;
@@ -213,11 +211,20 @@ namespace BlackBox
             bool begun = ReportWriter.Begin(note, earlier, path =>
             {
                 if (path != null)
+                {
                     _path = path;
+                    OpenFolder();
+                }
                 Tell(path != null ? "Report saved: " + Path.GetFileName(path) : "The report could not be written (see LogOutput.log)");
             });
             if (begun && ReportWriter.Busy)
                 _message = "Writing...";
+        }
+
+        private static void OpenFolder()
+        {
+            Directory.CreateDirectory(ReportWriter.Folder);
+            Application.OpenURL("file:///" + ReportWriter.Folder.Replace('\\', '/'));
         }
 
         private void Tell(string text)

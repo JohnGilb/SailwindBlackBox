@@ -18,7 +18,7 @@ Both open the report window. Say what went wrong if you like, choose whether it 
 **Write report**. It works in the main menu too, for after a crash. The game keeps running behind the window, unless you opened
 it from the settings menu; Esc closes it.
 
-The zip goes in `SailwindReports` in your save folder. Post it with a description of the issue on the
+The zip goes in `SailwindReports` in your save folder, which opens when the report is saved. Post it with a description of the issue on the
 [official Sailwind Discord](https://discord.gg/u4C8RQG6X9). Black Box never sends anything itself.
 
 - **Modded game** (any mod besides Black Box): in `#modding-discussion`.

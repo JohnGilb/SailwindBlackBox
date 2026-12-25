@@ -11,6 +11,7 @@ namespace BlackBox
     ///  - sleep.jsonl: every frame and physics step while the player sleeps aboard (<see cref="SleepRecorder"/>);
     ///  - player.jsonl: where the player is, their needs and the frame rate (<see cref="PlayerRecorder"/>);
     ///  - events.jsonl: what changed and when: boarding, picking up, saving, stutters (<see cref="EventRecorder"/>);
+    ///  - blueprints/: how the ship is built (<see cref="BlueprintRecorder"/>);
     ///  - state.txt: the machine, the game's settings, the player's ships and cargo at that moment (<see cref="GameSnapshot"/>).
     /// All of it only reads the game, and none of it counts towards the room other mods have.
     ///
@@ -21,7 +22,7 @@ namespace BlackBox
     {
         internal const string Folder = "game";
 
-        internal sealed class Part
+        internal class Part
         {
             private const int MostFailures = 5;
             private const float RetryAfter = 10f, Forgiven = 300f;
@@ -34,19 +35,23 @@ namespace BlackBox
 
             internal readonly ReportBuffer Buffer;
 
-            internal Part(string name, Action tick, Action reset)
+            internal Part(string name, Action tick, Action reset, bool lines = true)
             {
                 _name = name;
                 _tick = tick;
                 _reset = reset;
-                Buffer = Files.Buffer(name + ".jsonl", 0);
+                if (lines)
+                    Buffer = Files.Buffer(name + ".jsonl", 0);
             }
+
+            protected virtual bool Enabled => Buffer.Enabled;
+            protected virtual long Size => Buffer.Size;
 
             internal bool Stopped => _failures >= MostFailures;
 
             internal void Run(float now)
             {
-                if (!Buffer.Enabled || Stopped)
+                if (!Enabled || Stopped)
                 {
                     if (_on)
                         Reset();
@@ -91,8 +96,17 @@ namespace BlackBox
                 catch { } // Whatever it holds is gone too.
             }
 
-            internal string Status => _name + (Stopped ? " stopped after errors" : !Buffer.Enabled ? " off"
-                : " " + (Buffer.Size + 1023) / 1024 + " KB" + (_all > 0 ? " (" + _all + " errors)" : ""));
+            internal string Status => _name + (Stopped ? " stopped after errors" : !Enabled ? " off"
+                : " " + (Size + 1023) / 1024 + " KB" + (_all > 0 ? " (" + _all + " errors)" : ""));
+        }
+
+        internal sealed class BlueprintPart : Part
+        {
+            internal BlueprintPart() : base("blueprints", () => BlueprintRecorder.Tick(), () => BlueprintRecorder.Reset(), lines: false) { }
+
+            internal static readonly BlueprintStore Store = new BlueprintStore();
+            protected override bool Enabled => Store.Limit > 0;
+            protected override long Size => Store.Size;
         }
 
         internal static readonly ModReport Files = new ModReport(Folder, new MemoryBudget(long.MaxValue));
@@ -102,7 +116,8 @@ namespace BlackBox
         internal static readonly Part Sleep = new Part("sleep", () => SleepRecorder.Tick(), () => SleepRecorder.Reset());
         internal static readonly Part Player = new Part("player", () => PlayerRecorder.Tick(), () => PlayerRecorder.Reset());
         internal static readonly Part Events = new Part("events", () => EventRecorder.Tick(), () => EventRecorder.Reset());
-        private static readonly Part[] Parts = { Ship, Sleep, Player, Events };
+        internal static readonly BlueprintPart Blueprints = new BlueprintPart();
+        private static readonly Part[] Parts = { Ship, Sleep, Player, Events, Blueprints };
 
         /// <summary>True while a sleep is being recorded, for the patches, which run for every boat in every step.</summary>
         internal static bool RecordingSleep;
@@ -127,6 +142,15 @@ namespace BlackBox
             try { EventRecorder.Write(what, detail); }
             catch (Exception e) { Events.Failed(e, Time.realtimeSinceStartup); }
         }
+
+        /// <summary>The player may be about to write a report.</summary>
+        internal static void Ask()
+        {
+            try { AskBlueprint(); }
+            catch (Exception e) { Blueprints.Failed(e, Time.realtimeSinceStartup); }
+        }
+
+        private static void AskBlueprint() => BlueprintRecorder.Ask();
 
         internal static string Status => string.Join(", ", Parts.Select(p => p.Status).ToArray());
     }

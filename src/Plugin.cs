@@ -21,7 +21,7 @@ namespace BlackBox
 
         private Setting<KeyboardShortcut> _key;
         private Setting<bool> _pauseButton;
-        private Setting<int> _perLog, _allLogs, _perMod, _allMods, _sessions, _ship, _sleep, _player, _events;
+        private Setting<int> _perLog, _allLogs, _perMod, _allMods, _sessions, _ship, _sleep, _player, _events, _blueprints;
         private Harmony _harmony;
         private ReportWindow _window;
         private bool _windowFailed;
@@ -70,6 +70,7 @@ namespace BlackBox
             _sleep = Recording("SleepMB", 12, "Your ship in every frame and physics step, only while you sleep aboard. About 5 to 10 MB a night.");
             _player = Recording("PlayerMB", 2, "Where you are, food, water and sleep, and the frame rate, every two seconds.");
             _events = Recording("EventsMB", 2, "What happens: boarding, picking things up, mooring, saving, money, weather, stutters.");
+            _blueprints = Recording("BlueprintsMB", 8, "How each boat you sail is built: decks, colliders, parts, sails and rigging, not her look. About 0.3 MB a boat.");
             Config.SettingChanged += (s, e) => Apply();
             Apply();
         }
@@ -104,6 +105,7 @@ namespace BlackBox
             GameRecorder.Limit(GameRecorder.Sleep, _sleep.Value);
             GameRecorder.Limit(GameRecorder.Player, _player.Value);
             GameRecorder.Limit(GameRecorder.Events, _events.Value);
+            GameRecorder.BlueprintPart.Store.Limit = _blueprints.Value * Recorder.Megabyte;
             Recorder.Log.PerSourceBytes = _perLog.Value * Recorder.Megabyte;
             Recorder.LogBudget.Limit = _allLogs.Value * Recorder.Megabyte;
             Recorder.PerModBytes = _perMod.Value * Recorder.Megabyte;

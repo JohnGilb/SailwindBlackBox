@@ -12,7 +12,8 @@ namespace BlackBox
     /// skipped, for up to <see cref="MostSkipped"/> seconds.
     ///
     /// Records, one JSON object a line:
-    ///  - "hdr": boat, id (the game's sceneIndex), wall clock (UTC), and the sails ("i", "id", "n"), the rudders ("i", "n",
+    ///  - "hdr": boat, id (the game's sceneIndex), wall clock (UTC), and the sails ("i", "id", "n", and
+    ///    what <see cref="SailReadings.Describe"/> adds), the rudders ("i", "n",
     ///    "power", "max") and the places on her rail where the game lets water in ("rails": "i", "n", "x" + to starboard,
     ///    "z" + forward) the samples list in that order. Written again whenever they change.
     ///  - "m": g (game hours), rt (real seconds), pos [x, z] (m, real position), hdg (degrees), rot (turning, deg/s, + to
@@ -88,7 +89,8 @@ namespace BlackBox
             var sails = SailReadings.Of(body);
             var rudders = body.GetComponentsInChildren<Rudder>().Where(r => r.shipRigidbody == body && r.isActiveAndEnabled).ToList();
             var zones = body.GetComponentsInChildren<WaveSplashZone>().Where(z => z.isActiveAndEnabled).ToList();
-            string sailsJson = List(sails.Count, i => Json.Object().Int("i", i).Str("id", sails[i].Id).Str("n", sails[i].Name));
+            // Without where they are, which can waver: that is only added when the header is written for another reason.
+            string sailsJson = List(sails.Count, i => sails[i].Describe(i, null));
             string ruddersJson = List(rudders.Count, i =>
             {
                 var hinge = rudders[i].GetComponent<HingeJoint>();
@@ -123,7 +125,7 @@ namespace BlackBox
                 .Str("boat", Measure.Name(body));
             if (saveable) json.Int("id", saveable.sceneIndex); else json.Null("id");
             GameRecorder.Ship.Buffer.Write(json.Num("every", Every, 2)
-                .Raw("sails", sailsJson).Raw("rudders", ruddersJson).Raw("rails", railsJson).ToString(), true);
+                .Raw("sails", List(sails.Count, i => sails[i].Describe(i, body.transform))).Raw("rudders", ruddersJson).Raw("rails", railsJson).ToString(), true);
         }
 
         private static string List(int count, Func<int, Json> item) =>

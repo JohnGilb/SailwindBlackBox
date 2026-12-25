@@ -104,6 +104,7 @@ namespace BlackBox
             _sessions = SessionRecord.Earlier();
             _chosen = null;
             _message = "";
+            GameRecorder.Ask();
         }
 
         private void Close()

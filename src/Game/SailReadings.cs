@@ -9,12 +9,14 @@ namespace BlackBox
     internal sealed class SailReadings
     {
         private readonly RopeController _reef, _mid, _left, _right;
+        private readonly Sail _sail;
 
         internal readonly HingeJoint Hinge;
         internal readonly string Id, Name;
 
         private SailReadings(Mast mast, Sail sail, SailConnections ropes)
         {
+            _sail = sail;
             Name = sail.sailName;
             Id = Measure.Name(mast) + " " + sail.sailName + " @" + sail.GetCurrentInstallHeight().ToString("F1", CultureInfo.InvariantCulture);
             Hinge = sail.GetComponent<HingeJoint>();
@@ -50,6 +52,35 @@ namespace BlackBox
                 }
             }
             return found;
+        }
+
+        /// <summary>
+        /// The sail as the header has it: cat (the game's category), rig ("square", "jib" with a sheet on each side, or
+        /// "single" with one sheet), area (m²), amp (the game's force multiplier), ue (upwindEfficiency), h (height up the
+        /// mast), rev (its reefing rope works backwards), min and max (how far it can swing, degrees), close (how close its
+        /// sheet can haul it, degrees; for a jib and some single sails), sheet (which way a single sheet limits it: both,
+        /// max or min), at ([starboard, up, forward] on the boat, m).
+        /// </summary>
+        internal Json Describe(int number, Transform boat)
+        {
+            var jib = (_left ? _left : _right) as RopeControllerSailAngleJib;
+            var single = _mid as RopeControllerSailAngle;
+            var json = Json.Object().Int("i", number).Str("id", Id).Str("n", Name).Str("cat", _sail.category.ToString())
+                .Str("rig", _mid ? "single" : jib ? "jib" : "square")
+                .Num("area", _sail.sailArea, 1).Num("amp", _sail.sailAmplifier, 2).Num("ue", _sail.upwindEfficiency, 3)
+                .Num("h", _sail.GetCurrentInstallHeight(), 1).Bool("rev", _reef is RopeControllerSailReef reef && reef.reverseReefing)
+                .Num("min", _sail.minAngle, 1).Num("max", _sail.maxAngle, 1);
+            if (jib)
+                json.Num("close", jib.closestAngle, 1);
+            if (single)
+            {
+                if (single.limitBoth)
+                    json.Num("close", single.limitBothClosestAngle, 1);
+                json.Str("sheet", single.limitBoth ? "both" : single.limitMax ? "max" : "min");
+            }
+            if (boat)
+                json.Raw("at", Measure.Vector(boat.InverseTransformPoint(_sail.transform.position), 1));
+            return json;
         }
 
         /// <summary>[set, sheet] or [set, port sheet, starboard sheet], in %.</summary>

@@ -132,6 +132,7 @@ namespace BlackBox
         private static void AddRecordings(Package package, List<ModReport> mods, List<string> trouble, bool session)
         {
             package.AddLines("log.txt", LogRecorder.Merge(Recorder.Log.Snapshot()));
+            Ask<object>(GameRecorder.Files, "blueprints", trouble, () => { BlueprintRecorder.AddTo(package, fresh: !session); return null; });
             foreach (var mod in new[] { GameRecorder.Files }.Concat(mods))
             {
                 string folder = (mod == GameRecorder.Files ? "" : "mods/") + mod.Id + "/";

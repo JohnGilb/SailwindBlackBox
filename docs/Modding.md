@@ -85,7 +85,8 @@ out, and their values are never read. If in doubt, don't include your settings.
 ## What is recorded without you
 
 Black Box records the game itself, so your mod needn't. In a report's `game/` folder: the ship's motion, sails and rudders, sleep in
-every physics step, the player, events such as boarding, saving and stutters, and a snapshot of the settings, boats and cargo. The
+every physics step, the player, events such as boarding, saving and stutters, how the boat is built (`blueprints/`: every
+object, component, collider and joint, with the plain fields of your components on her), and a snapshot of the settings, boats and cargo. The
 [README](../README.md#what-is-in-a-report) lists them; what each field means is at the top of its recorder in
 [`src/Game`](../src/Game). `g` (game hours) and `rt` (real seconds since start) are in nearly every record, to line yours up with them.
 

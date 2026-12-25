@@ -50,9 +50,12 @@ namespace BlackBox
         internal void AddBytes(string name, byte[] data) => Add(name, stream => stream.Write(data, 0, data.Length));
 
         /// <summary>Bytes held gzipped, unzipped into their place.</summary>
-        internal void AddGzip(string name, byte[] gzip) => Add(name, stream =>
+        internal void AddGzip(string name, byte[] gzip) => AddGzip(name, () => gzip);
+
+        /// <summary>The same, asked for when the zip is written, on that thread.</summary>
+        internal void AddGzip(string name, Func<byte[]> gzip) => Add(name, stream =>
         {
-            using (var source = new GZipStream(new MemoryStream(gzip), CompressionMode.Decompress))
+            using (var source = new GZipStream(new MemoryStream(gzip()), CompressionMode.Decompress))
                 source.CopyTo(stream);
         });
 

@@ -43,10 +43,11 @@ In `game/`, the newest of:
 
 | | |
 |---|---|
-| `ship.jsonl` | the ship you are on, or were on last, twice a second: place, heading, speed, heel, wind, rudder, sails, bilge, water over the rail, and the frame rate |
+| `ship.jsonl` | the ship you are on, or were on last, twice a second: place, heading, speed, heel, wind, rudder, sails and what they can do, bilge, water over the rail, and the frame rate |
 | `sleep.jsonl` | the ship in every frame and physics step while you sleep aboard, when the game runs 16 times as fast |
 | `player.jsonl` | every two seconds: where you are and look, food, water and sleep, frame rate and memory |
 | `events.jsonl` | what happened and when: boarding, sleeping, holding and using things, anchor and mooring ropes, hull damage, money, missions, weather, loading and saving, stutters, and ships or players that jump |
+| `blueprints/` | how each boat you sailed is built, and your other boats nearby: decks and colliders, parts, sails, joints, and which mod each piece comes from. Not her look |
 | `state.txt` | at the moment of the report: your computer's hardware and Windows version, the game's settings, and your needs, missions, boats, sails and everything aboard |
 
 Your Windows user name is taken out of paths, and text that looks like a password or token is removed. That can't catch
@@ -56,9 +57,9 @@ and any files that aren't text go in as they are.
 ### Settings
 
 In `BepInEx/config/com.johngilb.blackbox.cfg`: the key, the button, how many earlier sessions to keep (3), and how much
-memory to use. By default logs take at most 16 MB, recordings of the game 21 MB, and recordings made by mods 64 MB. Memory is only
+memory to use. By default logs take at most 16 MB, recordings of the game 29 MB, and recordings made by mods 64 MB. Memory is only
 used as it fills. Each recording of the game has its own limit under `[Recording the game]`; 0 turns it off. Together they take less
-than a tenth of a millisecond a frame.
+than a tenth of a millisecond a frame, and about a millisecond for the few frames after you change boat, when her blueprint is taken.
 
 ## For mod authors
 

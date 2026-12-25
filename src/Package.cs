@@ -49,6 +49,13 @@ namespace BlackBox
 
         internal void AddBytes(string name, byte[] data) => Add(name, stream => stream.Write(data, 0, data.Length));
 
+        /// <summary>Bytes held gzipped, unzipped into their place.</summary>
+        internal void AddGzip(string name, byte[] gzip) => Add(name, stream =>
+        {
+            using (var source = new GZipStream(new MemoryStream(gzip), CompressionMode.Decompress))
+                source.CopyTo(stream);
+        });
+
         /// <summary>A file as it is; left out when it doesn't exist.</summary>
         internal void AddCopy(string name, string path)
         {

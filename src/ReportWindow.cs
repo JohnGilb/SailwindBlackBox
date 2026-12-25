@@ -160,9 +160,9 @@ namespace BlackBox
             GUILayout.BeginVertical();
             GUILayout.Label(WhereToPost.Title(_modded), _title);
             GUILayout.Label(_modded
-                ? "Saves a zip with your mods' recent logs, the list of mods, this save, and what mods recorded for it. Mods write "
+                ? "Saves a zip with your mods' recent logs, the list of mods, your save, and what mods recorded for it. Mods write "
                   + "their own logs, so look through it first if you'd rather. Nothing is sent for you."
-                : "Saves a zip with the game's recent logs and this save. Nothing is sent for you.", _text);
+                : "Saves a zip with the game's recent logs and your save. Nothing is sent for you.", _text);
             GUILayout.Label(WhereToPost.Advice(_modded), _text);
             if (GUILayout.Button("Open the Sailwind Discord", _button))
                 Application.OpenURL(WhereToPost.DiscordUrl);

@@ -21,6 +21,7 @@ namespace BlackBox.Tests
             Directory.CreateDirectory(_folder);
             GameInfo.SaveFolderOverride = _folder;
             Reports.Forget();
+            Saves.Current = new Saves.History();
         }
 
         [TearDown]
@@ -188,6 +189,89 @@ namespace BlackBox.Tests
             Assert.IsFalse(files.ContainsKey("log.txt"), "this session's log would only mislead");
             Assert.AreEqual("the save", files["gamesave/slot2.save"]);
             StringAssert.Contains("REPORTED FOR AN EARLIER SESSION", files["summary.txt"]);
+        }
+
+        // As the game does it: SaveSlots.PushBackups, then the new file.
+        private string Save(int slot, string content)
+        {
+            string Backup(int i) => Path.Combine(_folder, "slot" + slot + "_backup" + i + ".save");
+            string main = Path.Combine(_folder, "slot" + slot + ".save");
+            File.Delete(Backup(5));
+            for (int i = 4; i > 0; i--)
+                if (File.Exists(Backup(i))) File.Move(Backup(i), Backup(i + 1));
+            if (File.Exists(main)) File.Move(main, Backup(1));
+            File.WriteAllText(main, content);
+            // Minutes apart, as if played.
+            _clock = _clock.AddMinutes(10);
+            File.SetLastWriteTimeUtc(main, _clock);
+            return main;
+        }
+
+        private DateTime _clock = new DateTime(2026, 1, 2, 3, 0, 0, DateTimeKind.Utc);
+
+        private SessionRecord.Info EndSession()
+        {
+            string path = Path.Combine(_folder, "session-20260102-030405.zip");
+            ReportWriter.GatherSession(SessionRecord.Describe(_clock, _clock, true, "slot2.save", Saves.Current)).Write(path);
+            Saves.Current = new Saves.History();
+            return SessionRecord.Read(path);
+        }
+
+        [Test]
+        public void AnEarlierSessionIsReportedWithItsOwnSaves()
+        {
+            Saves.Loading(Save(2, "start"));
+            Saves.Made(Save(2, "first"));
+            Saves.Made(Save(2, "last"));
+            var info = EndSession();
+            // Played on since: the names have moved, and another slot is being played.
+            Save(2, "later");
+            Save(2, "even later");
+            Saves.Loading(Save(1, "another game"));
+            var files = Write(ReportWriter.Gather(null, info));
+            Assert.AreEqual("last", files["gamesave/slot2_backup2.save"]);
+            Assert.AreEqual("start", files["session/gamesave/start/slot2.save"]);
+            Assert.AreEqual(2, files.Keys.Count(k => k.EndsWith(".save")));
+            string summary = files["summary.txt"];
+            StringAssert.Contains("gamesave/slot2_backup2.save: the last save made in the session", summary);
+            StringAssert.Contains("not sent, but still there to ask for:\r\n    slot2.save, written", summary);
+            StringAssert.DoesNotContain("slot1", summary);
+        }
+
+        [Test]
+        public void TheSaveASessionStartedFromOutlivesTheGamesBackups()
+        {
+            Saves.Loading(Save(2, "start"));
+            for (int i = 0; i < 8; i++) Saves.Made(Save(2, "save " + i));
+            var info = EndSession();
+            for (int i = 0; i < 5; i++) Save(2, "later " + i);
+            var files = Write(ReportWriter.Gather(null, info));
+            Assert.AreEqual("start", files["session/gamesave/start/slot2.save"]);
+            Assert.AreEqual("save 7", files["gamesave/slot2_backup5.save"]);
+        }
+
+        [Test]
+        public void ASessionThatNeverSavedSendsOnlyWhereItStarted()
+        {
+            Save(2, "older");
+            Saves.Loading(Save(2, "start"));
+            var info = EndSession();
+            Save(2, "later");
+            var files = Write(ReportWriter.Gather(null, info));
+            CollectionAssert.AreEqual(new[] { "session/gamesave/start/slot2.save" }, files.Keys.Where(k => k.EndsWith(".save")));
+            StringAssert.Contains("the game was not saved in the session", files["summary.txt"]);
+        }
+
+        [Test]
+        public void WhenNoSaveMatchesTheCurrentOneIsSentAndTheSummarySaysSo()
+        {
+            Saves.Loading(Save(2, "start"));
+            Saves.Made(Save(2, "last"));
+            var info = EndSession();
+            foreach (string file in Directory.GetFiles(_folder, "slot2*.save")) File.SetLastWriteTimeUtc(file, _clock.AddDays(3)); // restored by some tool
+            var files = Write(ReportWriter.Gather(null, info));
+            Assert.AreEqual("last", files["gamesave/slot2.save"]);
+            StringAssert.Contains("as of now, as none of the session's saves was found", files["summary.txt"]);
         }
 
         [Test]

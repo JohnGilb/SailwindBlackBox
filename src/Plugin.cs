@@ -49,7 +49,7 @@ namespace BlackBox
             Reports.Opener = _window.Show;
             _harmony = new Harmony(Guid);
             foreach (var patch in new[] { typeof(MenuPatch), typeof(EscapePatch), typeof(PointerPatch), typeof(GameKeysPatch),
-                typeof(SlotKeysPatch), typeof(ModKeysPatch), typeof(SavePatch) })
+                typeof(SlotKeysPatch), typeof(ModKeysPatch), typeof(LoadPatch), typeof(SavePatch) })
                 try
                 {
                     _harmony.CreateClassProcessor(patch).Patch();
@@ -76,6 +76,7 @@ namespace BlackBox
         private void Update()
         {
             ReportWriter.Poll();
+            SessionRecord.Tick();
             if (_key.Value.IsDown())
                 _window.Toggle();
             _window.Tick(_pauseButton.Value);

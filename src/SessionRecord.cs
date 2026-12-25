@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Threading;
+using HarmonyLib;
 
 namespace BlackBox
 {
@@ -26,6 +27,7 @@ namespace BlackBox
             public bool Ended;
             /// <summary>The file name of the save that was played, or null.</summary>
             public string Save;
+            public readonly Saves.History Saves = new Saves.History();
 
             public string Label
             {
@@ -45,13 +47,48 @@ namespace BlackBox
         private static Thread _worker;
         private static DateTime _last = DateTime.MinValue;
         private static string _save;
+        private static SaveLoadManager _saving;
+        private static int _savingFrame;
 
         internal static string Folder => Path.Combine(ReportWriter.Folder, "Sessions");
 
         private static string CurrentPath => Path.Combine(Folder, Prefix + Started.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".zip");
 
-        /// <summary>The game has saved: write what there is, in the background, at most every couple of minutes.</summary>
-        internal static void Checkpoint()
+        /// <summary>The game is saving. It writes the file right after this, within the frame.</summary>
+        internal static void Saving(SaveLoadManager manager)
+        {
+            _saving = manager;
+            _savingFrame = UnityEngine.Time.frameCount;
+        }
+
+        /// <summary>Called every frame: takes note of a save once it is written.</summary>
+        internal static void Tick()
+        {
+            if (!(_saving is null) && UnityEngine.Time.frameCount > _savingFrame)
+            {
+                NoteSave();
+                Checkpoint();
+            }
+        }
+
+        private static void NoteSave()
+        {
+            var manager = _saving;
+            _saving = null;
+            try
+            {
+                // Still busy, a frame later: saving failed, and the file is whatever had been written by then.
+                if (!(manager is null) && !(AccessTools.Field(typeof(SaveLoadManager), "busy")?.GetValue(manager) is true))
+                    Saves.Made(SaveSlots.GetCurrentSavePath());
+            }
+            catch (Exception e)
+            {
+                Plugin.Error("Could not note the save: " + e);
+            }
+        }
+
+        /// <summary>Writes what there is, in the background, at most every couple of minutes.</summary>
+        private static void Checkpoint()
         {
             if (Kept <= 0 || DateTime.UtcNow - _last < Interval || _worker != null && _worker.IsAlive)
                 return;
@@ -72,6 +109,7 @@ namespace BlackBox
         /// <summary>The game is quitting: write it all now.</summary>
         internal static void Finish()
         {
+            NoteSave();
             if (Kept <= 0)
                 return;
             try
@@ -118,14 +156,16 @@ namespace BlackBox
             string save = GameInfo.SavePath;
             if (save != null)
                 _save = Path.GetFileName(save);
-            return Describe(Started, DateTime.Now, ended, _save);
+            return Describe(Started, DateTime.Now, ended, _save, Saves.Current);
         }
 
-        internal static string Describe(DateTime start, DateTime end, bool ended, string save) =>
+        internal static string Describe(DateTime start, DateTime end, bool ended, string save, Saves.History saves = null) =>
             "start: " + start.ToString(TimeFormat, CultureInfo.InvariantCulture) + "\n"
             + "end: " + end.ToString(TimeFormat, CultureInfo.InvariantCulture) + "\n"
             + "ended: " + (ended ? "yes" : "no") + "\n"
-            + (save == null ? "" : "save: " + save + "\n");
+            + (save == null ? "" : "save: " + save + "\n")
+            + (saves?.Loaded == null ? "" : "loaded: " + saves.Loaded.Line() + "\n")
+            + (saves == null ? "" : string.Concat(saves.Made.Select(s => "saved: " + s.Line() + "\n").ToArray()));
 
         internal static Info Read(string path)
         {
@@ -148,6 +188,8 @@ namespace BlackBox
                             case "end": info.End = Time(value); break;
                             case "ended": info.Ended = value == "yes"; break;
                             case "save": info.Save = Path.GetFileName(value); break;
+                            case "loaded": info.Saves.Loaded = Saves.Stamp.Parse(value); break;
+                            case "saved": info.Saves.Made.Add(Saves.Stamp.Parse(value)); break;
                         }
                     }
                     return info;

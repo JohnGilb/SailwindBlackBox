@@ -35,6 +35,6 @@ namespace BlackBox.Tests
         }
 
         [Test]
-        public void EveryPatchIsFound() => Assert.AreEqual(7, Patches().Count());
+        public void EveryPatchIsFound() => Assert.AreEqual(8, Patches().Count());
     }
 }

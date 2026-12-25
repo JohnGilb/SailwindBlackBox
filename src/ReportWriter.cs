@@ -99,22 +99,18 @@ namespace BlackBox
                     Ask<object>(mod, "OnReport", trouble, () => { callback(note); return null; });
             }
 
-            string save = GameInfo.SavePath;
+            // First, so that they are read before the game can save again and rename them.
+            string slot = earlier == null ? GameInfo.SavePath : earlier.Save == null ? null : Path.Combine(GameInfo.SaveFolder, earlier.Save);
+            var saves = Saves.AddToReport(package, earlier == null ? Saves.Current : earlier.Saves, earlier != null, slot);
             if (earlier != null)
-            {
                 package.AddZip("session", earlier.Path);
-                // Reported from the main menu, no save is loaded: the one that session was playing.
-                save = save ?? (earlier.Save == null ? null : Path.Combine(GameInfo.SaveFolder, earlier.Save));
-            }
             else
             {
                 AddRecordings(package, mods, trouble, session: false);
                 AddGameLogs(package, previous: true);
             }
             AddSettings(package, mods, trouble);
-            if (save != null)
-                package.AddCopy("gamesave/" + Path.GetFileName(save), save);
-            package.AddText("summary.txt", Summary(note, earlier, mods, trouble));
+            package.AddText("summary.txt", Summary(note, earlier, mods, trouble, saves));
             return package;
         }
 
@@ -124,10 +120,11 @@ namespace BlackBox
             var trouble = new List<string>();
             var mods = Reports.All();
             package.AddText(SessionRecord.InfoFile, info);
+            Saves.AddToSession(package);
             AddRecordings(package, mods, trouble, session: true);
             AddGameLogs(package, previous: false);
             AddSettings(package, mods, trouble);
-            package.AddText("summary.txt", Summary(null, null, mods, trouble));
+            package.AddText("summary.txt", Summary(null, null, mods, trouble, null));
             return package;
         }
 
@@ -193,7 +190,7 @@ namespace BlackBox
             }
         }
 
-        private static string Summary(string note, SessionRecord.Info earlier, List<ModReport> mods, List<string> trouble)
+        private static string Summary(string note, SessionRecord.Info earlier, List<ModReport> mods, List<string> trouble, List<string> saves)
         {
             var sb = new StringBuilder();
             sb.AppendLine("Sailwind Black Box report");
@@ -209,6 +206,14 @@ namespace BlackBox
                 sb.AppendLine();
                 sb.AppendLine("REPORTED FOR AN EARLIER SESSION: " + earlier.Label);
                 sb.AppendLine("  its logs, recordings and mods are in session/; everything else here is as of now.");
+            }
+
+            if (saves != null && saves.Count > 0)
+            {
+                sb.AppendLine();
+                sb.AppendLine("saves:");
+                foreach (string line in saves)
+                    sb.AppendLine("  " + line);
             }
 
             sb.AppendLine();

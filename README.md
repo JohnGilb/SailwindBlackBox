@@ -33,12 +33,12 @@ The window says which of the two you have.
 | `summary.txt` | your note, the game's version, your mods, and what mods had to say |
 | `log.txt` | the recent log lines of every mod, in order |
 | `logs/` | the game's and BepInEx's own logs |
-| `gamesave/` | the save you are playing |
+| `gamesave/` | the save the session was loaded from (in `start/`) and the last one made in it. The summary lists your other backups of that game, which aren't sent |
 | `mods/` | what mods recorded for the report |
 | `config/` | the settings of mods whose authors chose to include them. No other mod's settings are ever in it |
 
 Your Windows user name is taken out of paths, and text that looks like a password or token is removed. That can't catch
-everything, and mods decide what they log, so look through the zip before posting it in public if that worries you. The save
+everything, and mods decide what they log, so look through the zip before posting it in public if that worries you. Saves
 and any files that aren't text go in as they are.
 
 ### Settings

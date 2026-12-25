@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using BepInEx.Configuration;
@@ -73,10 +74,27 @@ namespace BlackBox
         }
     }
 
-    /// <summary>The game has saved: a good moment to put this session's recordings on disk too.</summary>
+    /// <summary>The game loads a save, from its main file (0) or one of its backups.</summary>
+    [HarmonyPatch(typeof(SaveLoadManager), nameof(SaveLoadManager.LoadGame))]
+    internal static class LoadPatch
+    {
+        private static void Prefix(int backupIndex)
+        {
+            try
+            {
+                Saves.Loading(backupIndex == 0 ? SaveSlots.GetCurrentSavePath() : SaveSlots.GetBackupPath(SaveSlots.currentSlot, backupIndex));
+            }
+            catch (Exception e)
+            {
+                Plugin.Error("Could not note the save being loaded: " + e);
+            }
+        }
+    }
+
+    /// <summary>The game is saving: a good moment to put this session's recordings on disk too, once it has.</summary>
     [HarmonyPatch(typeof(SaveLoadManager), "SaveModData")]
     internal static class SavePatch
     {
-        private static void Postfix() => SessionRecord.Checkpoint();
+        private static void Postfix(SaveLoadManager __instance) => SessionRecord.Saving(__instance);
     }
 }

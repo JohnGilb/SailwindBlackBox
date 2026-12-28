@@ -53,7 +53,7 @@ In `game/`, the newest of:
 | `player.jsonl` | every two seconds: where you are and look, food, water and sleep, frame rate and memory |
 | `events.jsonl` | what happened and when: boarding, sleeping, holding and using things, anchor and mooring ropes, hull damage, money, missions, weather, loading and saving, stutters, and ships or players that jump |
 | `blueprints/` | how each boat you sailed is built, and your other boats nearby: decks and colliders, parts, sails, joints, and which mod each piece comes from. Not her look |
-| `state.txt` | at the moment of the report: your computer's hardware and Windows version, the game's settings, and your needs, missions, boats, sails and everything aboard |
+| `state.txt` | at the moment of the report: your computer's hardware and Windows version, the game's settings and key bindings, and your needs, missions, boats, sails and everything aboard |
 
 Your Windows user name is taken out of paths, and text that looks like a password or token is removed. That can't catch
 everything, and mods decide what they log, so look through the zip before posting it in public if that worries you. Saves

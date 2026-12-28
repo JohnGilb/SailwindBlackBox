@@ -9,9 +9,9 @@ using UnityEngine;
 namespace BlackBox
 {
     /// <summary>
-    /// state.txt: the machine, the game's settings and the state of the game at this moment. Each section is made apart, and
-    /// one that fails says so in its place. The settings and GameState are listed as they are found, so new ones appear by
-    /// themselves.
+    /// state.txt: the machine, the game's settings and key bindings, and the state of the game at this moment. Each section is
+    /// made apart, and one that fails says so in its place. The settings and GameState are listed as they are found, so new
+    /// ones appear by themselves.
     /// </summary>
     internal static class GameSnapshot
     {
@@ -22,6 +22,7 @@ namespace BlackBox
             var sb = new StringBuilder();
             Section(sb, "machine", Machine);
             Section(sb, "game settings", b => Fields(b, typeof(Settings)));
+            Section(sb, "key bindings (first, second, controller)", KeyBindings.Write);
             if (!GameState.playing)
                 return sb.ToString();
             Section(sb, "game state", b => Fields(b, typeof(GameState)));

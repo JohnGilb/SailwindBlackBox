@@ -12,7 +12,7 @@ namespace BlackBox
     ///  - player.jsonl: where the player is, their needs and the frame rate (<see cref="PlayerRecorder"/>);
     ///  - events.jsonl: what changed and when: boarding, picking up, saving, stutters (<see cref="EventRecorder"/>);
     ///  - blueprints/: how the ship is built (<see cref="BlueprintRecorder"/>);
-    ///  - state.txt: the machine, the game's settings, the player's ships and cargo at that moment (<see cref="GameSnapshot"/>).
+    ///  - state.txt: the machine, the game's settings and key bindings, the player's ships and cargo at that moment (<see cref="GameSnapshot"/>).
     /// All of it only reads the game, and none of it counts towards the room other mods have.
     ///
     /// Each recorder stands alone. The game's types are only reached from inside <see cref="Part.Run"/>, so when an update

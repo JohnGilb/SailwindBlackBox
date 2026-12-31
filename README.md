@@ -53,7 +53,23 @@ In `game/`, the newest of:
 | `player.jsonl` | every two seconds: where you are and look, food, water and sleep, frame rate and memory |
 | `events.jsonl` | what happened and when: boarding, sleeping, holding and using things, anchor and mooring ropes, hull damage, money, missions, weather, loading and saving, stutters, and ships or players that jump |
 | `blueprints/` | how each boat you sailed is built, and your other boats nearby: decks and colliders, parts, sails, joints, and which mod each piece comes from. Not her look |
-| `state.txt` | at the moment of the report: your computer's hardware and Windows version, the game's settings and key bindings, and your needs, missions, boats, sails and everything aboard |
+| `state.txt` | at the moment of the report: details of your PC if you allow it (below), the game's settings and key bindings, and your needs, missions, boats, sails and everything aboard |
+
+Black Box only includes details of your PC if you allow it. It asks once, at the main menu, and collects none until you have
+answered. The details are these, and no others:
+
+- Windows version
+- processor model and number of threads
+- amount of memory
+- graphics card, its memory and graphics API version
+- display resolution and refresh rate
+- system language and how it writes numbers
+- names of connected controllers
+
+To change your answer, set `IncludePcDetails` under `[Report]` in the settings; when it is `false`, they are not read at all. To be
+asked again, set `PlayerChoseCollectionLevel` to `false`. The game's own log, `logs/Player.log`, names your graphics card and its driver
+either way, as the game writes that itself, and mods may log more. Records of earlier sessions keep what was in them when they were
+made.
 
 Your Windows user name is taken out of paths, and text that looks like a password or token is removed. That can't catch
 everything, and mods decide what they log, so look through the zip before posting it in public if that worries you. Saves
@@ -61,7 +77,7 @@ and any files that aren't text go in as they are.
 
 ### Settings
 
-In `BepInEx/config/com.johngilb.blackbox.cfg`: the key, the button, how many earlier sessions to keep (3), and how much
+In `BepInEx/config/com.johngilb.blackbox.cfg`: the key, the button, whether to include details of your PC, how many earlier sessions to keep (3), and how much
 memory to use. By default logs take at most 16 MB, recordings of the game 29 MB, and recordings made by mods 64 MB. Memory is only
 used as it fills. Each recording of the game has its own limit under `[Recording the game]`; 0 turns it off. Together they take less
 than a tenth of a millisecond a frame, and about a millisecond for the few frames after you change boat, when her blueprint is taken.
@@ -120,7 +136,7 @@ flowchart TB
         a3["<b>Sleep</b><br/>the ship in every frame<br/>while you sleep aboard"]
         a4["<b>Boats</b><br/>decks, parts, sails, joints"]
         a5["<b>Logs</b><br/>every mod's recent lines"]
-        a6["<b>State and saves</b><br/>hardware, settings, items"]
+        a6["<b>State and saves</b><br/>settings, items, and your<br/>PC if you allow it"]
         a1 ~~~ a2 ~~~ a3 ~~~ a4 ~~~ a5 ~~~ a6
     end
 

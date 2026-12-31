@@ -7,7 +7,7 @@ namespace BlackBox
     internal sealed class Setting<T>
     {
         private readonly ConfigEntry<T> _entry;
-        private readonly T _default;
+        private T _default;
 
         internal Setting(ConfigFile config, string section, string key, T value, string text, AcceptableValueBase allowed = null)
         {
@@ -22,6 +22,16 @@ namespace BlackBox
             }
         }
 
-        internal T Value => _entry == null ? _default : _entry.Value;
+        internal T Value
+        {
+            get => _entry == null ? _default : _entry.Value;
+            set
+            {
+                if (_entry == null)
+                    _default = value; // for this session
+                else
+                    _entry.Value = value;
+            }
+        }
     }
 }

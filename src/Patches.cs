@@ -12,11 +12,18 @@ namespace BlackBox
     [HarmonyPatch(typeof(StartMenu), "Start")]
     internal static class MenuPatch
     {
-        private static GameObject _settings;
+        private static GameObject _settings, _start;
 
         internal static bool SettingsOpen => _settings && _settings.activeInHierarchy;
 
-        private static void Postfix(GameObject ___settingsUI) => _settings = ___settingsUI;
+        /// <summary>At the main menu's first page: not in its settings, nor choosing a save.</summary>
+        internal static bool AtMainMenu => _start && _start.activeInHierarchy && !GameState.playing && !GameState.currentlyLoading;
+
+        private static void Postfix(GameObject ___settingsUI, GameObject ___startUI)
+        {
+            _settings = ___settingsUI;
+            _start = ___startUI;
+        }
     }
 
     /// <summary>Escape closes our window (it sees to that itself), and must not open or close the menu as well.</summary>
@@ -68,9 +75,10 @@ namespace BlackBox
     [HarmonyPatch(typeof(MouseButtonPointer), "DoRaycast")]
     internal static class PointerPatch
     {
-        private static void Postfix(ref GoPointerButton ___pointedAtButton)
+        // The choice window opens by itself, so it leaves a player alone who points with a controller, wherever the mouse is.
+        private static void Postfix(ref GoPointerButton ___pointedAtButton, bool ___trackMouse)
         {
-            if (ReportWindow.TakesInput)
+            if (ReportWindow.TakesInput || ___trackMouse && ChoiceWindow.TakesMouse)
                 ___pointedAtButton = null;
         }
     }

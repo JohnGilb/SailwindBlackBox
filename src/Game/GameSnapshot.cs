@@ -9,7 +9,7 @@ using UnityEngine;
 namespace BlackBox
 {
     /// <summary>
-    /// state.txt: the machine, the game's settings and key bindings, and the state of the game at this moment. Each section is
+    /// state.txt: the PC, if the player allows it, the game's settings and key bindings, and the state of the game at this moment. Each section is
     /// made apart, and one that fails says so in its place. The settings and GameState are listed as they are found, so new
     /// ones appear by themselves.
     /// </summary>
@@ -20,7 +20,12 @@ namespace BlackBox
         internal static string Text()
         {
             var sb = new StringBuilder();
-            Section(sb, "machine", Machine);
+            Section(sb, "about the PC", b =>
+            {
+                if (PcDetails.Allowed) Pc(b);
+                else b.Append("  not included: the player has not allowed it (IncludePcDetails)\n");
+            });
+            Section(sb, "graphics and physics", Engine);
             Section(sb, "game settings", b => Fields(b, typeof(Settings)));
             Section(sb, "key bindings (first, second, controller)", KeyBindings.Write);
             if (!GameState.playing)
@@ -45,19 +50,26 @@ namespace BlackBox
         private static void Line(StringBuilder sb, string name, object value) =>
             sb.Append("  ").Append(name).Append(": ").Append(Show(value)).Append('\n');
 
+        // All that is asked of the PC itself. The player is told of it by PcDetails.List: keep them the same.
         // Not the computer's name, which is often its owner's.
-        private static void Machine(StringBuilder sb)
+        private static void Pc(StringBuilder sb)
         {
             Line(sb, "system", SystemInfo.operatingSystem);
             Line(sb, "processor", SystemInfo.processorType + ", " + SystemInfo.processorCount + " threads");
             Line(sb, "memory", SystemInfo.systemMemorySize + " MB");
             Line(sb, "graphics", SystemInfo.graphicsDeviceName + ", " + SystemInfo.graphicsMemorySize + " MB, " + SystemInfo.graphicsDeviceVersion);
-            Line(sb, "screen", Screen.width + "x" + Screen.height + " " + Screen.fullScreenMode + ", display " + Screen.currentResolution);
+            Line(sb, "display", Screen.currentResolution);
+            Line(sb, "language", Application.systemLanguage + ", numbers as " + 1234.5.ToString("N1"));
+            Line(sb, "controllers", string.Join(", ", Input.GetJoystickNames().Where(n => n.Length > 0).ToArray()));
+        }
+
+        // The game's own choices.
+        private static void Engine(StringBuilder sb)
+        {
+            Line(sb, "window", Screen.width + "x" + Screen.height + " " + Screen.fullScreenMode);
             Line(sb, "quality", QualitySettings.names.ElementAtOrDefault(QualitySettings.GetQualityLevel()) + ", vsync " + QualitySettings.vSyncCount
                 + ", target frame rate " + Application.targetFrameRate + ", shadows " + QualitySettings.shadows + " to " + Show(QualitySettings.shadowDistance) + " m");
             Line(sb, "physics", "step " + Show(Time.fixedDeltaTime) + " s, at most " + Show(Time.maximumDeltaTime) + " s a frame");
-            Line(sb, "language", Application.systemLanguage + ", numbers as " + 1234.5.ToString("N1"));
-            Line(sb, "controllers", string.Join(", ", Input.GetJoystickNames().Where(n => n.Length > 0).ToArray()));
         }
 
         private static void Fields(StringBuilder sb, Type type)

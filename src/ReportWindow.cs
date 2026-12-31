@@ -48,7 +48,7 @@ namespace BlackBox
         }
 
         // Laid out for 1080 lines.
-        private static float Scale => Mathf.Max(0.6f, Screen.height / 1080f);
+        internal static float Scale => Mathf.Max(0.6f, Screen.height / 1080f);
 
         private void Awake() => enabled = false;
 
@@ -164,6 +164,9 @@ namespace BlackBox
                 ? "Saves a zip with your mods' recent logs, the list of mods, your save, and what mods recorded for it. Mods write "
                   + "their own logs, so look through it first if you'd rather. Nothing is sent for you."
                 : "Saves a zip with the game's recent logs and your save. Nothing is sent for you.", _text);
+            GUILayout.Label(PcDetails.Allowed
+                ? "It includes your PC's hardware, Windows version, language and controllers. The setting IncludePcDetails leaves them out."
+                : "Details of your PC are left out (the setting IncludePcDetails adds them), but the game's own log names your graphics card.", _text);
             GUILayout.Label(WhereToPost.Advice(_modded), _text);
             if (GUILayout.Button("Open the Sailwind Discord", _button))
                 Application.OpenURL(WhereToPost.DiscordUrl);
@@ -243,20 +246,27 @@ namespace BlackBox
                 NotificationUi.instance.ShowNotification(text);
         }
 
+        private static Texture2D Plain(float r, float g, float b, float a)
+        {
+            var t = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave };
+            t.SetPixel(0, 0, new Color(r, g, b, a));
+            t.Apply();
+            return t;
+        }
+
+        /// <summary>The look of our windows.</summary>
+        internal static void MakeStyles(out GUIStyle panel, out GUIStyle text, out GUIStyle title, out GUIStyle button)
+        {
+            panel = new GUIStyle { padding = new RectOffset(16, 16, 12, 14) };
+            panel.normal.background = Plain(0.07f, 0.08f, 0.1f, 0.96f);
+            text = new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true };
+            title = new GUIStyle(text) { fontSize = 19, fontStyle = FontStyle.Bold };
+            button = new GUIStyle(GUI.skin.button) { fontSize = 15, fixedHeight = 0f, padding = new RectOffset(8, 8, 6, 6) };
+        }
+
         private void MakeStyles()
         {
-            Texture2D Plain(float r, float g, float b, float a)
-            {
-                var t = new Texture2D(1, 1) { hideFlags = HideFlags.HideAndDontSave };
-                t.SetPixel(0, 0, new Color(r, g, b, a));
-                t.Apply();
-                return t;
-            }
-            _panel = new GUIStyle { padding = new RectOffset(16, 16, 12, 14) };
-            _panel.normal.background = Plain(0.07f, 0.08f, 0.1f, 0.96f);
-            _text = new GUIStyle(GUI.skin.label) { fontSize = 14, wordWrap = true };
-            _title = new GUIStyle(_text) { fontSize = 19, fontStyle = FontStyle.Bold };
-            _button = new GUIStyle(GUI.skin.button) { fontSize = 15, fixedHeight = 0f, padding = new RectOffset(8, 8, 6, 6) };
+            MakeStyles(out _panel, out _text, out _title, out _button);
             _chosenButton = new GUIStyle(_button) { fontStyle = FontStyle.Bold };
             _chosenButton.normal.background = _chosenButton.hover.background = Plain(0.2f, 0.4f, 0.55f, 1f);
             _chosenButton.normal.textColor = _chosenButton.hover.textColor = Color.white;

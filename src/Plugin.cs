@@ -20,10 +20,11 @@ namespace BlackBox
         private static BepInEx.Logging.ManualLogSource _log;
 
         private Setting<KeyboardShortcut> _key;
-        private Setting<bool> _pauseButton;
+        private Setting<bool> _pauseButton, _pcDetails, _chose;
         private Setting<int> _perLog, _allLogs, _perMod, _allMods, _sessions, _ship, _sleep, _player, _events, _blueprints;
         private Harmony _harmony;
         private ReportWindow _window;
+        private ChoiceWindow _choice;
         private bool _windowFailed;
 
         private void Awake()
@@ -46,6 +47,11 @@ namespace BlackBox
                 _window = gameObject.AddComponent<ReportWindow>();
                 Reports.Opener = _window.Show;
             });
+            Step("make the choice window", () =>
+            {
+                _choice = gameObject.AddComponent<ChoiceWindow>();
+                _choice.Chosen = Choose;
+            });
             Step("change the game", Patch);
         }
 
@@ -61,6 +67,12 @@ namespace BlackBox
                 "Opens the report window, to write a problem report: a zip in SailwindReports in the save folder, to post with a bug report.");
             _pauseButton = new Setting<bool>(Config, "Report", "PauseMenuButton", true,
                 "Show \"Report Issue\" in the corner while the settings menu is open.");
+            _pcDetails = new Setting<bool>(Config, "Report", "IncludePcDetails", false,
+                "Include details of your PC in reports and session records: " + string.Join("; ", PcDetails.List) + ". When off, none of "
+                + "these are read. The game's own log, which reports include, names your graphics card and its driver either way, and "
+                + "session records already on disk keep what they have.");
+            _chose = new Setting<bool>(Config, "Report", "PlayerChoseCollectionLevel", false,
+                "Whether you have chosen if details of your PC may be included. While false, Black Box asks at the main menu.");
             _sessions = new Setting<int>(Config, "Report", "SessionsKept", 3,
                 "How many earlier sessions to keep on disk, so a problem can be reported after the game was closed. 0 keeps none.",
                 new AcceptableValueRange<int>(0, 10));
@@ -113,6 +125,19 @@ namespace BlackBox
             Recorder.PerModBytes = _perMod.Value * Recorder.Megabyte;
             Recorder.ModBudget.Limit = _allMods.Value * Recorder.Megabyte;
             SessionRecord.Kept = _sessions.Value;
+            PcDetails.Allowed = _pcDetails.Value;
+        }
+
+        // The player's answer to the choice window.
+        private void Choose(bool allow)
+        {
+            // Both in one write of the file. If that fails, the answer still holds for this session.
+            Config.SaveOnConfigSet = false;
+            _pcDetails.Value = allow;
+            _chose.Value = true;
+            Config.SaveOnConfigSet = true;
+            Apply();
+            Step("save the settings", Config.Save);
         }
 
         private void Update()
@@ -129,6 +154,8 @@ namespace BlackBox
                         ReportWriter.Begin(null, null, path => _log.LogMessage("Report: " + (path ?? "failed")));
                 if (_window)
                     _window.Tick(_pauseButton.Value);
+                if (_choice)
+                    _choice.Tick(_chose.Value);
             }
             catch (Exception e)
             {

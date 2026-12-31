@@ -15,7 +15,7 @@ namespace BlackBox
     {
         public const string Guid = "com.johngilb.blackbox";
         public const string Name = "Black Box";
-        public const string Version = "0.1.1";
+        public const string Version = "0.2.0";
 
         private static BepInEx.Logging.ManualLogSource _log;
 
